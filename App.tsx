@@ -1,4 +1,4 @@
-import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
+import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import { Lora_400Regular, Lora_400Regular_Italic, Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -20,11 +20,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Illustration } from './src/Illustration';
+import { HeroIllustration, PlateIllustration } from './src/Illustration';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, matchLocal, Suggestion } from './src/recipes';
 import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
-import { C, F } from './src/theme';
+import { C, F, HAIRLINE } from './src/theme';
 
 const TIMES = [
   { v: 0, l: 'egal' },
@@ -34,7 +34,8 @@ const TIMES = [
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
-    DMSerifDisplay_400Regular,
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
     Lora_400Regular,
     Lora_400Regular_Italic,
     Lora_600SemiBold,
@@ -138,21 +139,23 @@ function Main() {
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-          <View style={s.topRow}>
-            <Text style={s.kicker}>Rezepte für das, was noch da ist</Text>
-            <Pressable onPress={() => setSettingsOpen(true)} style={s.gear} accessibilityLabel="Einstellungen" hitSlop={8}>
-              <Text style={s.gearText}>Einstellungen</Text>
+          <View style={s.tocBar}>
+            <Text style={s.tocLabel}>Resteküche</Text>
+            <View style={s.tocDivider} />
+            <Pressable onPress={() => setSettingsOpen(true)} style={s.tocBtn} accessibilityLabel="Einstellungen" hitSlop={8}>
+              <Text style={s.tocLabel}>Einstellungen</Text>
             </Pressable>
           </View>
+          <View style={s.heroArt}>
+            <HeroIllustration width={340} height={140} />
+          </View>
           <View style={s.hero}>
-            <Text style={s.h1}>Resteküche</Text>
-            <Illustration width={132} height={96} />
+            <Text style={s.h1}>{'WAS NOCH\nDA IST'}</Text>
+            <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
           </View>
           <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
 
-          <View style={s.rule} />
-
-          <Text style={s.section}>Deine Vorräte</Text>
+          <Section n="I" title="Deine Vorräte" />
           <View style={s.addRow}>
             <TextInput
               style={[s.input, { flex: 1 }]}
@@ -190,7 +193,7 @@ function Main() {
             </Pressable>
           )}
 
-          <Text style={s.section}>Richtung</Text>
+          <Section n="II" title="Richtung" />
           <View style={s.chips}>
             {CUISINES.map((c) => (
               <Pressable key={c.key} onPress={() => setCuisine(c.key)} style={[s.opt, cuisine === c.key && s.optOn]}>
@@ -199,7 +202,7 @@ function Main() {
             ))}
           </View>
 
-          <Text style={s.section}>Zeit</Text>
+          <Section n="III" title="Zeit" />
           <View style={s.chips}>
             {TIMES.map((t) => (
               <Pressable key={t.v} onPress={() => setMaxMinutes(t.v)} style={[s.opt, maxMinutes === t.v && s.optOn]}>
@@ -210,7 +213,7 @@ function Main() {
 
           <View style={s.switchRow}>
             <Text style={s.switchText}>{BASICS.join(', ')} sind da</Text>
-            <Switch value={basicsAvailable} onValueChange={setBasicsAvailable} trackColor={{ true: C.red, false: C.line }} />
+            <Switch value={basicsAvailable} onValueChange={setBasicsAvailable} trackColor={{ true: C.red, false: '#D9CFB6' }} />
           </View>
 
           <Pressable style={[s.primary, busy && { opacity: 0.7 }]} onPress={findRecipes} disabled={busy}>
@@ -220,9 +223,9 @@ function Main() {
 
           {results && (
             <View style={{ marginTop: 32 }}>
-              <View style={s.rule} />
-              <Text style={s.h2}>Heute auf dem Tisch</Text>
+              <Section n="IV" title="Heute auf dem Tisch" big />
               {!!note && <Text style={s.note}>{note}</Text>}
+              {results.length === 0 && <PlateIllustration />}
               {results.length === 0 && pantry.length > 0 && (
                 <Text style={s.empty}>Mit diesen Zutaten und Filtern passt nichts. Versuch eine andere Richtung oder trag mehr ein.</Text>
               )}
@@ -248,29 +251,47 @@ function Main() {
   );
 }
 
+function Section({ n, title, big }: { n: string; title: string; big?: boolean }) {
+  return (
+    <View style={s.sectionWrap}>
+      <Text style={s.part}>Teil {n}</Text>
+      <Text style={[s.section, big && s.sectionBig]}>{title.toUpperCase()}</Text>
+    </View>
+  );
+}
+
 function RecipeCard({ r, n }: { r: Suggestion; n: number }) {
   const [open, setOpen] = useState(false);
   return (
     <View style={s.card}>
-      <Text style={s.cardNo}>No. {n}</Text>
-      <Text style={s.h3}>{r.name}</Text>
-      <Text style={s.meta}>
-        {[r.cuisine, `${r.timeMinutes} Min`, r.portions].filter(Boolean).join('  ·  ')}
-      </Text>
+      <Text style={s.part}>Rezept {n}</Text>
+      <Text style={s.h3}>{r.name.toUpperCase()}</Text>
+      <View style={s.metaBar}>
+        <Text style={s.metaCell} numberOfLines={1}>
+          {r.cuisine}
+        </Text>
+        <View style={s.tocDivider} />
+        <Text style={s.metaCell}>{r.timeMinutes} Min</Text>
+        <View style={s.tocDivider} />
+        <Text style={s.metaCell} numberOfLines={1}>
+          {r.portions}
+        </Text>
+      </View>
       {!!r.why && <Text style={s.why}>{r.why}</Text>}
-      <View style={s.thinRule} />
-      {r.used.map((x, i) => (
-        <Text key={'u' + i} style={s.ing}>
-          <Text style={{ color: C.red, fontFamily: F.bold }}>✓ </Text>
-          {x}
-        </Text>
-      ))}
-      {r.missing.map((x, i) => (
-        <Text key={'m' + i} style={[s.ing, { color: C.red }]}>
-          + {x} <Text style={{ color: C.mut }}>(fehlt)</Text>
-        </Text>
-      ))}
-      {r.basics.length > 0 && <Text style={[s.ing, { color: C.mut }]}>Basics: {r.basics.join(', ')}</Text>}
+      <View style={{ marginTop: 6 }}>
+        {r.used.map((x, i) => (
+          <Text key={'u' + i} style={s.ing}>
+            <Text style={{ color: C.red }}>●  </Text>
+            {x}
+          </Text>
+        ))}
+        {r.missing.map((x, i) => (
+          <Text key={'m' + i} style={[s.ing, { color: C.red }]}>
+            ○  {x} <Text style={{ color: C.mut, fontFamily: F.italic }}>fehlt</Text>
+          </Text>
+        ))}
+        {r.basics.length > 0 && <Text style={[s.ing, { color: C.mut, fontFamily: F.italic }]}>dazu {r.basics.join(', ')}</Text>}
+      </View>
       <Pressable onPress={() => setOpen((o) => !o)} style={s.linkBtn} hitSlop={8}>
         <Text style={s.link}>{open ? 'Zubereitung ausblenden' : 'Zubereitung zeigen'}</Text>
       </Pressable>
@@ -295,8 +316,8 @@ function Settings(props: { visible: boolean; apiKey: string; onClose: () => void
   return (
     <Modal visible={props.visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
       <View style={s.modal}>
-        <Text style={s.h2}>Einstellungen</Text>
-        <Text style={s.section}>Anthropic API-Schlüssel</Text>
+        <Text style={[s.section, s.sectionBig]}>EINSTELLUNGEN</Text>
+        <Text style={s.label}>Anthropic API-Schlüssel</Text>
         <TextInput
           style={s.input}
           value={k}
@@ -337,69 +358,80 @@ function Settings(props: { visible: boolean; apiKey: string; onClose: () => void
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  page: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 64, backgroundColor: C.bg, flexGrow: 1 },
+  page: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 64, backgroundColor: C.bg, flexGrow: 1 },
   modal: { flex: 1, padding: 22, paddingTop: 32, backgroundColor: C.bg },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  kicker: { fontFamily: F.italic, fontSize: 15, color: C.red, flexShrink: 1 },
-  gear: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
-  gearText: { fontFamily: F.semibold, fontSize: 14, color: C.red, textDecorationLine: 'underline' },
-  hero: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 4 },
-  h1: { fontFamily: F.display, fontSize: 46, lineHeight: 50, color: C.red, flexShrink: 1 },
-  lead: { fontFamily: F.body, fontSize: 17, lineHeight: 25, color: C.ink, marginTop: 12 },
-  rule: { height: 2, backgroundColor: C.red, marginTop: 22, marginBottom: 4 },
-  thinRule: { height: 1, backgroundColor: C.line, marginVertical: 10 },
-  section: { fontFamily: F.display, fontSize: 22, color: C.ink, marginTop: 22, marginBottom: 10 },
+  tocBar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 44 },
+  tocLabel: { fontFamily: F.body, fontSize: 14, color: C.ink, paddingHorizontal: 4 },
+  tocDivider: { width: HAIRLINE, alignSelf: 'stretch', backgroundColor: C.line, marginHorizontal: 12 },
+  tocBtn: { minHeight: 44, justifyContent: 'center', flex: 1 },
+  heroArt: { alignItems: 'center', marginTop: 18, marginHorizontal: -10 },
+  hero: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 14, gap: 12 },
+  h1: { fontFamily: F.display, fontSize: 64, lineHeight: 60, color: C.red, letterSpacing: -0.5, paddingTop: 6, flexShrink: 1 },
+  tagline: { fontFamily: F.display, fontSize: 21, lineHeight: 23, color: C.red, textAlign: 'left', marginTop: 8 },
+  lead: { fontFamily: F.body, fontSize: 17, lineHeight: 26, color: C.ink, marginTop: 16 },
+  sectionWrap: { marginTop: 30, marginBottom: 10, alignItems: 'center', borderTopWidth: HAIRLINE, borderColor: C.line, paddingTop: 16 },
+  part: { fontFamily: F.body, fontSize: 13, color: C.ink, textAlign: 'center' },
+  section: { fontFamily: F.display, fontSize: 34, lineHeight: 36, color: C.ink, textAlign: 'center', marginTop: 4, paddingTop: 4 },
+  sectionBig: { fontSize: 42, lineHeight: 44, color: C.red },
+  label: { fontFamily: F.semibold, fontSize: 15, color: C.ink, marginTop: 24, marginBottom: 10 },
   addRow: { flexDirection: 'row', gap: 8 },
   input: {
     fontFamily: F.body,
     fontSize: 16,
-    borderWidth: 1.5,
+    borderWidth: HAIRLINE,
     borderColor: C.line,
-    borderRadius: 4,
+    borderRadius: 2,
     paddingHorizontal: 12,
     height: 48,
     color: C.ink,
     backgroundColor: C.paper,
   },
-  addBtn: { width: 48, height: 48, borderRadius: 4, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' },
-  addBtnText: { color: C.bg, fontSize: 26, marginTop: -2 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  addBtn: { width: 48, height: 48, borderRadius: 2, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' },
+  addBtnText: { color: C.paper, fontSize: 26, marginTop: -2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, justifyContent: 'center' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     maxWidth: '100%',
-    borderWidth: 1.5,
-    borderColor: C.red,
     borderRadius: 999,
-    paddingVertical: 6,
-    paddingLeft: 12,
-    paddingRight: 10,
+    paddingVertical: 7,
+    paddingLeft: 14,
+    paddingRight: 11,
     gap: 6,
-    backgroundColor: C.paper,
+    backgroundColor: C.pink,
   },
   chipText: { fontFamily: F.body, fontSize: 15, color: C.ink, flexShrink: 1 },
   chipX: { fontSize: 17, color: C.red },
-  empty: { fontFamily: F.italic, color: C.mut, fontSize: 15 },
-  linkBtn: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', marginTop: 6 },
+  empty: { fontFamily: F.italic, color: C.mut, fontSize: 15, textAlign: 'center' },
+  linkBtn: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', marginTop: 8 },
   link: { fontFamily: F.semibold, color: C.red, fontSize: 15, textDecorationLine: 'underline' },
-  opt: { borderWidth: 1.5, borderColor: C.line, borderRadius: 999, paddingHorizontal: 15, minHeight: 40, justifyContent: 'center', backgroundColor: C.paper },
+  opt: { borderWidth: HAIRLINE, borderColor: C.line, borderRadius: 999, paddingHorizontal: 15, minHeight: 40, justifyContent: 'center' },
   optOn: { backgroundColor: C.red, borderColor: C.red },
-  optText: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
-  optTextOn: { color: C.bg },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, gap: 12 },
+  optText: { fontFamily: F.body, fontSize: 15, color: C.ink },
+  optTextOn: { color: C.paper },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 26,
+    gap: 12,
+    borderTopWidth: HAIRLINE,
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+    paddingVertical: 10,
+  },
   switchText: { flex: 1, fontFamily: F.body, fontSize: 15, color: C.ink },
-  primary: { backgroundColor: C.red, borderRadius: 4, minHeight: 54, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  primaryText: { fontFamily: F.display, color: C.bg, fontSize: 21 },
+  primary: { backgroundColor: C.red, borderRadius: 2, minHeight: 56, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
+  primaryText: { fontFamily: F.display, color: C.paper, fontSize: 26, letterSpacing: 0.5 },
   src: { fontFamily: F.italic, fontSize: 13, color: C.mut, marginTop: 8, textAlign: 'center' },
-  h2: { fontFamily: F.display, fontSize: 32, color: C.red, marginTop: 14, marginBottom: 4 },
-  note: { fontFamily: F.body, fontSize: 14, color: C.mut, marginVertical: 6, lineHeight: 20 },
-  card: { borderWidth: 1.5, borderColor: C.red, borderRadius: 4, padding: 18, marginTop: 16, backgroundColor: C.paper },
-  cardNo: { fontFamily: F.italic, fontSize: 14, color: C.red },
-  h3: { fontFamily: F.display, fontSize: 25, lineHeight: 30, color: C.ink, marginTop: 2 },
-  meta: { fontFamily: F.semibold, fontSize: 13, color: C.mut, marginTop: 6 },
-  why: { fontFamily: F.italic, fontSize: 15, color: C.ink, marginTop: 8, lineHeight: 21 },
-  ing: { fontFamily: F.body, fontSize: 15, color: C.ink, paddingVertical: 2 },
-  stepRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  stepNo: { fontFamily: F.display, fontSize: 20, color: C.red, width: 20, lineHeight: 22 },
+  note: { fontFamily: F.body, fontSize: 14, color: C.mut, marginVertical: 6, lineHeight: 20, textAlign: 'center' },
+  card: { marginTop: 22, paddingTop: 20, borderTopWidth: HAIRLINE, borderColor: C.line },
+  h3: { fontFamily: F.display, fontSize: 34, lineHeight: 35, color: C.red, textAlign: 'center', marginTop: 4, paddingTop: 4 },
+  metaBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 36, marginTop: 12 },
+  metaCell: { fontFamily: F.body, fontSize: 13, color: C.ink, flexShrink: 1 },
+  why: { fontFamily: F.italic, fontSize: 15, color: C.ink, marginTop: 12, lineHeight: 22, textAlign: 'center' },
+  ing: { fontFamily: F.body, fontSize: 15, color: C.ink, paddingVertical: 3 },
+  stepRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  stepNo: { fontFamily: F.display, fontSize: 28, color: C.red, width: 22, lineHeight: 28 },
   step: { flex: 1, fontFamily: F.body, fontSize: 15, color: C.ink, lineHeight: 22 },
 });
