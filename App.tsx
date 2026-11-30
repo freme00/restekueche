@@ -411,9 +411,9 @@ function Main() {
               <>
                 <Section first n="Dritter Gang" title="Wie groß ist der Hunger?" big />
                 <Text style={s.note}>
-                  {pantry.length} {pantry.length === 1 ? 'Zutat' : 'Zutaten'} · {cuisineName}
+                  {wide ? `Im Körbchen: ${pantry.join(', ')} · ${cuisineName}` : `${pantry.length} ${pantry.length === 1 ? 'Zutat' : 'Zutaten'} · ${cuisineName}`}
                 </Text>
-                <View style={[s.list, wide && s.listWide]}>
+                <View style={[s.list, wide && s.listWide, wide && { borderTopWidth: 0 }]}>
                   {TIMES.map((t) => (
                     <Row
                       key={t.l}
@@ -428,6 +428,7 @@ function Main() {
                       icon={`zeit${t.v}` as 'zeit20'}
                       active={maxMinutes === t.v}
                       w={wide ? '31.5%' : undefined}
+                      card={wide}
                     />
                   ))}
                 </View>
@@ -549,9 +550,43 @@ function Section({ n, title, big, first }: { n: string; title: string; big?: boo
 }
 
 /** Zeile im Inhaltsverzeichnis-Stil; mit Maus wird sie rot, rückt ein und der Pfeil wandert. */
-function Row({ onPress, title, sub, arrow, active, icon, w }: { onPress: () => void; title: string; sub?: string; arrow: string; active?: boolean; icon?: Parameters<typeof Vignette>[0]['id']; w?: `${number}%` }) {
+function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: () => void; title: string; sub?: string; arrow: string; active?: boolean; icon?: Parameters<typeof Vignette>[0]['id']; w?: `${number}%`; card?: boolean }) {
   const hv = useHover();
   const [h, setH] = useState(false);
+  const { width: winW } = useWindowDimensions();
+  if (card)
+    return (
+      <Hov
+        onPress={onPress}
+        onHoverIn={() => {
+          setH(true);
+          hv.onHoverIn();
+        }}
+        onHoverOut={() => {
+          setH(false);
+          hv.onHoverOut();
+        }}
+        style={[s.card, { width: w }, active && { borderColor: C.red }]}
+        hoverStyle={{ backgroundColor: '#F3E3CC' }}
+      >
+        <Animated.View
+          style={{
+            transform: [
+              { translateY: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) },
+              { rotate: hv.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-4deg'] }) },
+              { scale: hv.v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) },
+            ],
+          }}
+        >
+          {!!icon && <Vignette id={icon} size={200} />}
+        </Animated.View>
+        <Text style={[s.cardTitle, winW < 1100 && { fontSize: 30, lineHeight: 34 }, (active || h) && { color: C.red }]} numberOfLines={1}>
+          {title.toUpperCase()}
+        </Text>
+        {!!sub && <Text style={[s.listSub, { textAlign: 'center' }]}>{sub}</Text>}
+        <Animated.Text style={[s.tileOpen, { marginTop: 14, transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }]}>Auswählen →</Animated.Text>
+      </Hov>
+    );
   const shift = (px: number) => ({ transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, px] }) }] });
   return (
     <Hov
@@ -938,6 +973,8 @@ const s = StyleSheet.create({
     color: C.red,
     paddingLeft: 12,
   },
+  card: { alignItems: 'center', paddingHorizontal: 18, paddingTop: 28, paddingBottom: 24, marginTop: 10, borderWidth: HAIRLINE, borderColor: C.line, borderRadius: 4, gap: 4 },
+  cardTitle: { fontFamily: F.display, fontSize: 38, lineHeight: 42, color: C.ink, marginTop: 14, paddingTop: 4, alignSelf: 'stretch', textAlign: 'center' },
   footerInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cols: { flexDirection: 'row', alignItems: 'flex-start', gap: 64, marginTop: 12 },
   colLeft: { flex: 1, maxWidth: 520 },
