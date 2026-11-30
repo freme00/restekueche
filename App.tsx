@@ -62,12 +62,18 @@ export default function App() {
 
 /** Breite Fenster (Mac) bekommen ein mehrspaltiges Layout, schmale (iPhone) bleiben einspaltig. */
 const MAXW = 1160;
+/** Wie stark der Inhalt in niedrigen Mac-Fenstern schrumpft (1 = volle Größe). */
+function fitScale(width: number, height: number) {
+  if (width < 860) return 1;
+  return Math.max(0.55, Math.min(1, (height - 200) / 620));
+}
 function useLayout() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 860;
   const pad = wide ? 48 : 22;
   const inner = Math.min(width, MAXW + pad * 2) - pad * 2;
-  return { width, wide, pad, inner };
+  const hs = fitScale(width, height);
+  return { width, height, wide, pad, inner, hs };
 }
 const CENTER = { width: '100%' as const, maxWidth: MAXW, alignSelf: 'center' as const };
 
@@ -76,6 +82,8 @@ function Main() {
   const { wide } = lay;
   const midWide = wide && lay.inner < 1000; // schmales Mac-Fenster
   const stackHero = midWide || lay.width < 360; // Unterzeile unter die Überschrift
+  // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
+  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 330 : 450)) * 1.5)));
   const [step, setStep] = useState<Step>(0);
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
@@ -324,11 +332,11 @@ function Main() {
                 <View style={wide ? s.colLeft : undefined}>
                 <View style={s.heroArt}>
                   <HoverShift rotate={-2} scale={1.03}>
-                    <HeroIllustration width={midWide ? 360 : wide ? 460 : 340} height={midWide ? 148 : wide ? 190 : 140} />
+                    <HeroIllustration width={Math.round((midWide ? 360 : wide ? 460 : 340) * lay.hs)} height={Math.round((midWide ? 148 : wide ? 190 : 140) * lay.hs)} />
                   </HoverShift>
                 </View>
                 <View style={[s.hero, stackHero && { flexDirection: 'column', gap: 4 }]}>
-                  <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 84, lineHeight: 80 }]}>{'WAS IST\nNOCH DA?'}</Text>
+                  <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 84, lineHeight: 80 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 84 : 104) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 80 : 96) * Math.max(0.6, lay.hs)) }]}>{'WAS IST\nNOCH DA?'}</Text>
                   <Text style={s.tagline}>{stackHero ? 'Rezepte für die letzten Reste' : 'Rezepte für\ndie letzten\nReste'}</Text>
                 </View>
                 <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
@@ -474,7 +482,7 @@ function Main() {
 
             {step === 3 && (
               <>
-                <Section first n="Hauptgang" title="Heute gibt’s …" big />
+                {!(busy && lay.height < 700) && <Section first n="Hauptgang" title="Heute gibt’s …" big />}
                 <View style={s.metaBar}>
                   <Text style={s.metaCell}>
                     {persons} {persons === 1 ? 'Person' : 'Personen'}
@@ -485,8 +493,8 @@ function Main() {
                   <Text style={s.metaCell}>{timeName}</Text>
                 </View>
                 {busy && (
-                  <View style={{ alignItems: 'center', marginTop: 28, gap: 12 }}>
-                    <KitchenScene width={wide ? 440 : 320} />
+                  <View style={{ alignItems: 'center', marginTop: lay.height < 700 ? 14 : 28, gap: 12 }}>
+                    <KitchenScene width={sceneW} />
                     <LoadingLine items={pantry} />
                   </View>
                 )}
@@ -575,10 +583,12 @@ function Main() {
 }
 
 function Section({ n, title, big, first }: { n: string; title: string; big?: boolean; first?: boolean }) {
+  const { width, height } = useWindowDimensions();
+  const k = Math.max(0.72, fitScale(width, height));
   return (
-    <View style={[s.sectionWrap, first && s.sectionFirst]}>
+    <View style={[s.sectionWrap, first && s.sectionFirst, k < 1 && { marginTop: first ? 14 * k : 30 * k, paddingTop: first ? 4 : 16 * k }]}>
       <Text style={s.part}>{n}</Text>
-      <Text style={[s.section, big && s.sectionBig]}>{title.toUpperCase()}</Text>
+      <Text style={[s.section, big && s.sectionBig, big && k < 1 && { fontSize: Math.round(42 * k), lineHeight: Math.round(44 * k) }]}>{title.toUpperCase()}</Text>
     </View>
   );
 }
@@ -587,7 +597,8 @@ function Section({ n, title, big, first }: { n: string; title: string; big?: boo
 function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: () => void; title: string; sub?: string; arrow: string; active?: boolean; icon?: Parameters<typeof Vignette>[0]['id']; w?: `${number}%`; card?: boolean }) {
   const hv = useHover();
   const [h, setH] = useState(false);
-  const { width: winW } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
+  const k = fitScale(winW, winH);
   if (card)
     return (
       <Hov
@@ -600,7 +611,7 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
           setH(false);
           hv.onHoverOut();
         }}
-        style={[s.card, { width: w }, active && { borderColor: C.red }]}
+        style={[s.card, { width: w }, k < 1 && { paddingTop: 28 * k, paddingBottom: 24 * k }, active && { borderColor: C.red }]}
         hoverStyle={{ backgroundColor: '#F3E3CC' }}
       >
         <Animated.View
@@ -612,13 +623,13 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
             ],
           }}
         >
-          {!!icon && <Vignette id={icon} size={200} />}
+          {!!icon && <Vignette id={icon} size={Math.round(200 * k)} />}
         </Animated.View>
-        <Text style={[s.cardTitle, winW < 1100 && { fontSize: 30, lineHeight: 34 }, (active || h) && { color: C.red }]} numberOfLines={1}>
+        <Text style={[s.cardTitle, winW < 1100 && { fontSize: 30, lineHeight: 34 }, k < 0.8 && { marginTop: 6 }, (active || h) && { color: C.red }]} numberOfLines={1}>
           {title.toUpperCase()}
         </Text>
         {!!sub && <Text style={[s.listSub, { textAlign: 'center' }]}>{sub}</Text>}
-        <Animated.Text style={[s.tileOpen, { marginTop: 14, transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }]}>Auswählen →</Animated.Text>
+        <Animated.Text style={[s.tileOpen, { marginTop: k < 0.8 ? 6 : 14, transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }]}>Auswählen →</Animated.Text>
       </Hov>
     );
   const shift = (px: number) => ({ transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, px] }) }] });
@@ -633,7 +644,7 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
         setH(false);
         hv.onHoverOut();
       }}
-      style={[s.listRow, w && { width: w, paddingHorizontal: 8, minHeight: 84 }]}
+      style={[s.listRow, w && { width: w, paddingHorizontal: 8, minHeight: Math.max(54, Math.round(84 * k)) }]}
       hoverStyle={{ backgroundColor: '#F3E3CC' }}
     >
       {!!icon && (
@@ -646,11 +657,11 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
             ],
           }}
         >
-          <Vignette id={icon} size={w ? 72 : 56} />
+          <Vignette id={icon} size={w ? Math.max(44, Math.round(72 * k)) : 56} />
         </Animated.View>
       )}
       <Animated.View style={[{ flex: 1 }, shift(10)]}>
-        <Text style={[s.listTitle, winW < 360 && { fontSize: 26, lineHeight: 30 }, (active || h) && { color: C.red }]}>{title.toUpperCase()}</Text>
+        <Text style={[s.listTitle, winW < 360 && { fontSize: 26, lineHeight: 30 }, k < 0.85 && { fontSize: 28, lineHeight: 32 }, (active || h) && { color: C.red }]}>{title.toUpperCase()}</Text>
         {!!sub && <Text style={s.listSub}>{sub}</Text>}
       </Animated.View>
       <Animated.Text style={[s.listArrow, shift(-4)]}>{arrow}</Animated.Text>
