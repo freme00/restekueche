@@ -27,7 +27,14 @@ const VERBS = [
 const BASICS = /^(wasser|salz|pfeffer|öl|olivenöl|zucker|mehl|butter|essig|brühe)$/i;
 const verbIn = (word: string) => {
   const w = word.toLowerCase().replace(/[^a-zäöüß]/g, '');
-  return VERBS.find((v) => w === v || (w.endsWith(v) && w.length - v.length <= 5)) ? w : '';
+  if (VERBS.find((v) => w === v || (w.endsWith(v) && w.length - v.length <= 5))) return w;
+  // Befehlsform wie „Brat die Zwiebeln …“ oder „Koche …“ -> Grundform
+  return (
+    VERBS.find((v) => {
+      const st = v.replace(/e?n$/, '');
+      return st.length >= 4 && (w === st || w === st + 'e');
+    }) ?? ''
+  );
 };
 
 /** Kurzer Name für einen Wecker aus dem Schritt, z. B. „Eier stocken lassen“ oder „Nudeln kochen“. */

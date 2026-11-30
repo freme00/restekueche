@@ -17,5 +17,7 @@ test('Wecker-Namen aus dem Schritt', () => {
   assert.equal(timerPurpose('Alles 25 Minuten im Ofen backen, bis der Käse goldbraun ist.', ['Feta', 'Käse'], 2), 'Im Ofen backen');
   assert.equal(timerPurpose('Den Reis 15 Minuten quellen lassen.', ['Reis', 'Wasser'], 3), 'Reis quellen lassen');
   assert.equal(timerPurpose('Nach 10 Minuten die Hähnchenstücke wenden.', ['Hähnchen'], 4), 'Schritt 4');
+  assert.equal(timerPurpose('Brat die Zwiebeln mit 1 Prise Zucker 4 bis 5 Minuten bei mittlerer bis hoher Hitze, bis sie weich und goldbraun sind.', ['2 Zwiebeln', 'Zucker'], 4), 'Zwiebeln braten');
+  assert.equal(timerPurpose('Koch den Reis 12 Minuten.', ['Reis'], 2), 'Reis kochen');
   assert.equal(minutesIn('5–7 Minuten backen'), 7);
 });

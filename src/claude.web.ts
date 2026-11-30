@@ -52,6 +52,8 @@ export interface AiRequest {
   persons: number;
   /** Grundausstattung, die immer da ist */
   basics: string[];
+  /** konkreter Rezeptwunsch, z. B. „Carbonara“ (optional) */
+  wish?: string;
 }
 
 export class AiError extends Error {
@@ -71,7 +73,9 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
     `Küchenrichtung: ${req.cuisine === 'alle' ? 'beliebig' : cuisineLabel(req.cuisine)}.`,
     `Es essen ${req.persons} ${req.persons === 1 ? 'Person' : 'Personen'} mit.`,
     req.maxMinutes ? `Zeitlimit: höchstens ${req.maxMinutes} Minuten insgesamt, inklusive Vorbereitung.` : '',
-    'Schlage 2 bis 4 Gerichte vor.',
+    req.wish
+      ? `Ich habe Lust auf ein ganz bestimmtes Gericht: „${req.wish}“. Schlage 1 bis 3 Varianten genau dieses Gerichts vor, so gut es geht mit meinen Resten. Hier dürfen bis zu 5 Zutaten fehlen, nenne sie ehrlich in "missing". Gibt es so ein Gericht nicht, nimm das ähnlichste und sag es in "why".`
+      : 'Schlage 2 bis 4 Gerichte vor.',
     'Antworte nur mit JSON nach diesem Schema: ' + JSON.stringify(SCHEMA),
   ].filter(Boolean).join('\n');
   try {

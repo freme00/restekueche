@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { ND, reduceMotion } from './motion';
@@ -33,6 +33,28 @@ const CARROT = '#E8893A';
 const GREEN = '#7FA05A';
 const TILE = '#E8DDC2';
 
+// Möhre wird wirklich geschnitten: sie wird Stück für Stück unter das Messer geschoben,
+// bei jedem Schnitt fällt eine Scheibe ab und wandert auf ein Häufchen, die Möhre wird kürzer.
+const CUT_X = 137; // Schnittlinie unter der Messerklinge
+const SLICE = 4; // Dicke einer Scheibe
+const MAX_CUTS = 5; // danach kommt eine neue Möhre
+const CARROT_TOP = 58; // Ansatz des Grüns (in Möhren-Koordinaten)
+const CARROT_Y = 100;
+const carrotR = (u: number) => 4 - ((u - CARROT_TOP) / (CUT_X - CARROT_TOP)) * 1.6; // wird zur Spitze hin dünner
+const PILE = [
+  { x: 158, y: 102 },
+  { x: 164.5, y: 102 },
+  { x: 171, y: 102 },
+  { x: 161.2, y: 98.2 },
+  { x: 167.8, y: 98.2 },
+];
+function carrotPath(end: number) {
+  const a = carrotR(CARROT_TOP);
+  const b = carrotR(end);
+  const m = (CARROT_TOP + end) / 2;
+  return `M${CARROT_TOP} ${CARROT_Y} Q${CARROT_TOP} ${CARROT_Y - a} ${CARROT_TOP + 5} ${CARROT_Y - a} Q${m} ${CARROT_Y - (a + b) / 2 - 0.3} ${end} ${CARROT_Y - b} L${end} ${CARROT_Y + b} Q${m} ${CARROT_Y + (a + b) / 2 + 0.3} ${CARROT_TOP + 5} ${CARROT_Y + a} Q${CARROT_TOP} ${CARROT_Y + a} ${CARROT_TOP} ${CARROT_Y} Z`;
+}
+
 function Layer({ w, h, vb, children }: { w: number; h: number; vb: string; children: ReactNode }) {
   return (
     <Svg width={w} height={h} viewBox={vb} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -41,7 +63,7 @@ function Layer({ w, h, vb, children }: { w: number; h: number; vb: string; child
   );
 }
 
-export function KitchenScene({ width = 300, mini = false }: { width?: number; mini?: boolean }) {
+export function KitchenScene({ width = 300, mini = false, talking = false }: { width?: number; mini?: boolean; talking?: boolean }) {
   // mini: nur die Köchin am Brett, ohne Küche drumherum (dezent für die Startseite)
   const [ox, oy, vw, vh] = mini ? [14, 12, 164, 104] : [0, 0, VB_W, VB_H];
   const vb = `${ox} ${oy} ${vw} ${vh}`;
@@ -53,18 +75,81 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
   const steam = useRef(new Animated.Value(0)).current;
   const sway = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
+  const page = useRef(new Animated.Value(0)).current; // Seite umblättern (nur Startseite)
+  const [cuts, setCuts] = useState(reduceMotion() ? 2 : 0);
+  const shift = useRef(new Animated.Value(reduceMotion() ? 2 * SLICE : 0)).current; // wie weit die Möhre vorgeschoben ist
+  const fly = useRef(new Animated.Value(1)).current; // frisch abgeschnittene Scheibe wandert aufs Häufchen
+  const fresh = useRef(new Animated.Value(1)).current; // neue Möhre blendet ein
+
+  // Schneiden: Messer hoch, Möhre ein Stück vorschieben, Messer runter, Scheibe ab
+  useEffect(() => {
+    if (reduceMotion() || mini) return;
+    const ease = Easing.inOut(Easing.sin);
+    let alive = true;
+    let n = 0;
+    const cycle = () => {
+      if (!alive) return;
+      if (n >= MAX_CUTS) {
+        Animated.timing(fresh, { toValue: 0, duration: 380, delay: 300, useNativeDriver: ND }).start(({ finished }) => {
+          if (!finished || !alive) return;
+          n = 0;
+          shift.setValue(0);
+          setCuts(0);
+          Animated.timing(fresh, { toValue: 1, duration: 380, delay: 120, useNativeDriver: ND }).start(({ finished: f }) => f && cycle());
+        });
+        return;
+      }
+      Animated.parallel([
+        Animated.timing(chop, { toValue: 1, duration: 520, easing: ease, useNativeDriver: ND }),
+        Animated.timing(shift, { toValue: (n + 1) * SLICE, duration: 420, delay: 60, easing: ease, useNativeDriver: ND }),
+      ]).start(({ finished }) => {
+        if (!finished || !alive) return;
+        Animated.timing(chop, { toValue: 0, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start(({ finished: f }) => {
+          if (!f || !alive) return;
+          n += 1;
+          setCuts(n);
+          cycle();
+        });
+      });
+    };
+    cycle();
+    return () => {
+      alive = false;
+      chop.stopAnimation();
+      shift.stopAnimation();
+      fresh.stopAnimation();
+    };
+  }, [chop, shift, fresh, mini]);
+
+  // neue Scheibe startet unter dem Messer (vor dem Zeichnen, damit nichts springt)
+  useLayoutEffect(() => {
+    if (cuts === 0 || reduceMotion()) return;
+    fly.setValue(0);
+    Animated.timing(fly, { toValue: 1, duration: 460, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start();
+  }, [cuts, fly]);
 
   useEffect(() => {
     if (reduceMotion()) return;
     const ease = Easing.inOut(Easing.sin);
-    const loops = [
-      // ruhiges Schneiden: etwa ein Schnitt pro Sekunde
+    const loops = mini ? [
+      // Startseite: sie blättert im Kochbuch, findet etwas Schönes, ein Herzchen in der Denkblase
       Animated.loop(
         Animated.sequence([
-          Animated.timing(chop, { toValue: 1, duration: 520, easing: ease, useNativeDriver: ND }),
-          Animated.timing(chop, { toValue: 0, duration: 480, easing: ease, useNativeDriver: ND }),
+          Animated.delay(1800),
+          Animated.timing(page, { toValue: 1, duration: 760, easing: ease, useNativeDriver: ND }),
+          Animated.timing(page, { toValue: 0, duration: 0, useNativeDriver: ND }),
+          Animated.delay(500),
+          Animated.timing(heart, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
+          Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
         ]),
       ),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(sway, { toValue: 1, duration: 2600, easing: ease, useNativeDriver: ND }),
+          Animated.timing(sway, { toValue: 0, duration: 2600, easing: ease, useNativeDriver: ND }),
+        ]),
+      ),
+    ] : [
       Animated.loop(Animated.timing(steam, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: ND })),
       Animated.loop(
         Animated.sequence([
@@ -82,12 +167,13 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
     ];
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [chop, steam, sway, heart]);
+  }, [chop, steam, sway, heart, page, mini]);
 
   const armRot = chop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-11deg'] });
   const lampRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-1.6deg', '1.6deg'] });
-  const headRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-2.5deg', '2.5deg'] });
-  const hop = (d: number) => chop.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [0, -d * 0.6 * k, 0, 0] });
+  const headRot = sway.interpolate({ inputRange: [0, 1], outputRange: mini ? ['4deg', '8deg'] : ['-2.5deg', '2.5deg'] });
+  const shiftX = Animated.multiply(shift, k);
+  const carrotEnd = CUT_X - cuts * SLICE; // Schnittfläche in Möhren-Koordinaten
   const steamY = steam.interpolate({ inputRange: [0, 1], outputRange: [6 * k, -12 * k] });
   const steamO = steam.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [0, 0.9, 0.7, 0] });
   const heartY = heart.interpolate({ inputRange: [0, 1], outputRange: [0, -22 * k] });
@@ -95,7 +181,8 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
   const heartO = heart.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 1, 1, 0] });
   const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
   const full = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };
-  const headTf = { transformOrigin: px(108, 60), transform: [{ rotate: headRot }] };
+  // talking: sie schaut vom Kochbuch hoch (Startseite, nach Antippen)
+  const headTf = { transformOrigin: px(108, 60), transform: talking ? [{ translateY: -0.8 * k }, { rotate: '-5deg' }] : [{ rotate: headRot }] };
 
   return (
     <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
@@ -266,10 +353,34 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
         <Ellipse cx="119" cy="111" rx="54" ry="3" fill={C.pink} />
         <Path d="M66 104 L172 104 Q174 104 174 106 L174 108 Q174 110 172 110 L66 110 Q64 110 64 108 L64 106 Q64 104 66 104 Z" {...line} fill="#E9C99A" />
         <Path d="M70 107 L90 107 M100 107 L130 107" stroke="#C9A06A" strokeWidth={0.8} />
-        <Path d="M68 98 Q68 94 74 95 L114 99 Q118 100 114 102 L74 103 Q68 102 68 98 Z" {...line} fill={CARROT} />
-        <Path d="M68 98 L60 92 M68 98 L59 100 M68 98 L61 96" stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
-        <Path d="M82 97 L82 103 M94 98 L94 103 M105 99 L105 102" {...thin} />
-        {/* linke Hand hält die Möhre */}
+      </Layer>
+
+      {mini && (
+        <Layer w={w} h={h} vb={vb}>
+          {/* ganze Möhre wartet auf dem Brett, daneben das aufgeschlagene Kochbuch */}
+          <Path d="M66 100 Q66 96 72 96.4 L108 99.2 Q113 100 108 101 L72 103.6 Q66 104 66 100 Z" {...line} fill={CARROT} />
+          <Path d="M66 100 L58 94 M66 100 L57 102 M66 100 L59 98" stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
+          <Path d="M84 98 l1.6 0.4 M96 99 l1.6 0.3" stroke="#C96A24" strokeWidth={0.9} strokeLinecap="round" />
+          <Book />
+        </Layer>
+      )}
+      {!mini && (
+      <>
+      {/* die Möhre: wird Scheibe für Scheibe unter das Messer geschoben und dabei kürzer */}
+      <Animated.View style={[full, { opacity: fresh, transform: [{ translateX: shiftX }] }]} pointerEvents="none">
+        <Layer w={w} h={h} vb={vb}>
+          <Path d={carrotPath(carrotEnd)} {...line} fill={CARROT} />
+          <Path d={`M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 8} ${CARROT_Y - 6} M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 9} ${CARROT_Y + 2} M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 7} ${CARROT_Y - 2}`} stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
+          {[72, 88, 104, 120].filter((u) => u < carrotEnd - 3).map((u) => (
+            <Path key={u} d={`M${u} ${CARROT_Y - carrotR(u) + 1.2} l1.6 0.4`} stroke="#C96A24" strokeWidth={0.9} strokeLinecap="round" />
+          ))}
+          <Ellipse cx={carrotEnd} cy={CARROT_Y} rx={0.9} ry={carrotR(carrotEnd) - 0.6} fill="#F6B57A" />
+        </Layer>
+      </Animated.View>
+      </>
+      )}
+      {/* linke Hand hält die Möhre */}
+      <Layer w={w} h={h} vb={vb}>
         <Ellipse cx="78" cy="98" rx="3.2" ry="2.8" fill={SKIN} />
       </Layer>
 
@@ -303,21 +414,34 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
 
             </>
       )}
-      {/* Möhrenscheiben hüpfen */}
-      {[
-        { x: 159, d: 8 },
-        { x: 165.5, d: 12 },
-        { x: 171, d: 6 },
-      ].map((p, i) => (
-        <Animated.View key={i} style={[full, { transform: [{ translateY: hop(p.d) }] }]} pointerEvents="none">
+      {/* abgeschnittene Scheiben auf dem Häufchen; die neueste rutscht gerade unter dem Messer hervor */}
+      {!mini && <Animated.View style={[full, { opacity: fresh }]} pointerEvents="none">
+        <Layer w={w} h={h} vb={vb}>
+          {PILE.slice(0, Math.max(0, cuts - 1)).map((p, i) => (
+            <Slice key={i} x={p.x} y={p.y} r={carrotR(CUT_X - i * SLICE)} />
+          ))}
+        </Layer>
+      </Animated.View>}
+      {cuts > 0 && !mini && (
+        <Animated.View
+          key={'s' + cuts}
+          style={[
+            full,
+            {
+              opacity: fresh,
+              transform: [
+                { translateX: fly.interpolate({ inputRange: [0, 1], outputRange: [(CUT_X + 3 - PILE[cuts - 1].x) * k, 0] }) },
+                { translateY: fly.interpolate({ inputRange: [0, 0.45, 1], outputRange: [(CARROT_Y - PILE[cuts - 1].y) * k, -5 * k, 0] }) },
+              ],
+            },
+          ]}
+          pointerEvents="none"
+        >
           <Layer w={w} h={h} vb={vb}>
-            <Ellipse cx={p.x} cy="101.5" rx="3" ry="2.4" fill={CARROT} />
-            <Ellipse cx={p.x} cy="101.5" rx="3" ry="2.4" {...line} strokeWidth={1} />
-            <Circle cx={p.x} cy="101.5" r="0.8" fill="#F6B57A" />
+            <Slice x={PILE[cuts - 1].x} y={PILE[cuts - 1].y} r={carrotR(CUT_X - (cuts - 1) * SLICE)} />
           </Layer>
         </Animated.View>
-      ))}
-
+      )}
 
       {/* Kopf ohne Gesicht: Haare locker nach hinten zum Knoten, lose Strähnen vorn, kleine Silberohrringe */}
       <Animated.View style={[full, headTf]} pointerEvents="none">
@@ -337,6 +461,52 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
         </Layer>
       </Animated.View>
 
+      {mini && (
+        <>
+          {/* Seite, die gerade umgeblättert wird */}
+          <Animated.View
+            style={[
+              full,
+              {
+                opacity: page.interpolate({ inputRange: [0, 0.02, 0.98, 1], outputRange: [0, 1, 1, 0] }),
+                transformOrigin: px(150, 96),
+                transform: [{ scaleX: page.interpolate({ inputRange: [0, 1], outputRange: [1, -1] }) }],
+              },
+            ]}
+            pointerEvents="none"
+          >
+            <Layer w={w} h={h} vb={vb}>
+              <Path d="M150 88.6 Q160 85.4 171 86.6 L172.6 102.4 Q161 101.4 150 104 Z" fill="#FFFDF5" stroke={C.ink} strokeWidth={0.9} strokeLinejoin="round" />
+              <Path d="M155 92 L167 91 M155 95 L168 94.4 M155 98 L164 97.6" stroke="#CFC6B4" strokeWidth={0.8} />
+            </Layer>
+          </Animated.View>
+          {/* rechter Arm: Finger fährt die Zeilen im Kochbuch entlang */}
+          <Animated.View style={[full, { transformOrigin: px(120, 68), transform: [{ rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ['-2deg', '2deg'] }) }] }]} pointerEvents="none">
+            <Layer w={w} h={h} vb={vb}>
+              <Path d="M122 70 Q128 78 129 86" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
+              <Path d="M129 86 Q132 92 138 94" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
+              <Path d="M124 76 Q127 81 127.6 85" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
+              <Path d="M135.4 91.6 L136.6 96.6" stroke="#DCD6C8" strokeWidth={1.2} />
+              <Ellipse cx="139.6" cy="94.4" rx="3" ry="2.6" fill={SKIN} />
+              <Path d="M141.6 93.4 L145 92.4" stroke={SKIN} strokeWidth={1.4} strokeLinecap="round" />
+            </Layer>
+          </Animated.View>
+          {/* Denkblase mit Herzchen: Rezept gefunden */}
+          {!talking && <Animated.View
+            style={[full, { opacity: heart.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }), transformOrigin: px(134, 24), transform: [{ scale: heart.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0.4, 1, 1] }) }] }]}
+            pointerEvents="none"
+          >
+            <Layer w={w} h={h} vb={vb}>
+              <Circle cx="121" cy="33" r="1.3" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
+              <Circle cx="125" cy="29" r="2" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
+              <Ellipse cx="136" cy="22" rx="9" ry="7" fill={C.paper} stroke={C.ink} strokeWidth={0.8} />
+              <Path d="M136 26 C131.6 22.4 132.2 18.6 134.6 18.6 Q136 18.6 136 20.4 Q136 18.6 137.4 18.6 C139.8 18.6 140.4 22.4 136 26 Z" fill={C.red} />
+            </Layer>
+          </Animated.View>}
+        </>
+      )}
+      {!mini && (
+      <>
       {/* rechter Arm mit Messer: schneidet ruhig */}
       <Animated.View style={[full, { transformOrigin: px(120, 68), transform: [{ rotate: armRot }] }]} pointerEvents="none">
         <Layer w={w} h={h} vb={vb}>
@@ -350,6 +520,39 @@ export function KitchenScene({ width = 300, mini = false }: { width?: number; mi
           <Ellipse cx="129" cy="96.5" rx="3.2" ry="2.8" fill={SKIN} />
         </Layer>
       </Animated.View>
+      </>
+      )}
     </View>
+  );
+}
+
+/** eine Möhrenscheibe von oben: orange mit hellem Kern */
+function Slice({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <>
+      <Ellipse cx={x} cy={y} rx={r * 0.95} ry={r * 0.72} fill={CARROT} />
+      <Ellipse cx={x} cy={y} rx={r * 0.95} ry={r * 0.72} {...line} strokeWidth={1} />
+      <Ellipse cx={x} cy={y} rx={r * 0.35} ry={r * 0.26} fill="#F6B57A" />
+    </>
+  );
+}
+
+/** aufgeschlagenes Kochbuch auf einem kleinen Buchständer (Startseite) */
+function Book() {
+  return (
+    <>
+      <Path d="M140 104 L134 110 M160 104 L166 110" stroke={WOOD_DARK} strokeWidth={1.6} strokeLinecap="round" />
+      <Path d="M126.6 85 Q138 83 150 86.4 Q162 83 173.6 85 L175 104.4 Q162 103 150 105.6 Q138 103 125.4 104.4 Z" fill={C.red} />
+      <Path d="M129 86.6 Q140 85.4 150 88.6 L150 104 Q139 101.4 127.6 102.4 Z" fill="#FFFDF5" stroke={C.ink} strokeWidth={0.9} strokeLinejoin="round" />
+      <Path d="M150 88.6 Q160 85.4 171 86.6 L172.6 102.4 Q161 101.4 150 104 Z" fill="#FFFDF5" stroke={C.ink} strokeWidth={0.9} strokeLinejoin="round" />
+      <Path d="M150 88.6 L150 104" stroke={C.ink} strokeWidth={0.9} />
+      {/* links ein kleines Bild vom Gericht, rechts Zeilen und ein Herzchen am Rand */}
+      <Circle cx="139" cy="93.6" r="4" fill="#F4D6C8" />
+      <Path d="M135.6 94.4 Q139 98.6 142.4 94.4 Z" fill={C.red} opacity={0.85} />
+      <Path d="M133 99.6 L145 99.2" stroke="#CFC6B4" strokeWidth={0.8} />
+      <Path d="M155 92 L167 91 M155 95 L168 94.4 M155 98 L164 97.6" stroke="#CFC6B4" strokeWidth={0.8} />
+      <Path d="M168.4 99.6 C166.6 98.2 166.8 96.8 167.8 96.8 Q168.4 96.8 168.4 97.5 Q168.4 96.8 169 96.8 C170 96.8 170.2 98.2 168.4 99.6 Z" fill={C.red} />
+      <Path d="M150 104 L150.6 108" stroke={C.red} strokeWidth={1.2} />
+    </>
   );
 }

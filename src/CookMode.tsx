@@ -6,7 +6,7 @@ import { Seal } from './Seal';
 import { PlateIllustration } from './Illustration';
 import { EASE, Hov, ND, reduceMotion } from './motion';
 import type { Suggestion } from './recipes';
-import { C, F, HAIRLINE } from './theme';
+import { BTN, C, F, HAIRLINE } from './theme';
 import { mentions, minutesIn, timerPurpose } from './cooktext';
 export { mentions, minutesIn, timerPurpose };
 
@@ -24,6 +24,20 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const pageRef = useRef(0);
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
+  // Alles auf einer Seite soll ins Fenster passen: Inhalt messen und bei Bedarf schrittweise verkleinern
+  const [viewH, setViewH] = useState(0);
+  const [fit, setFit] = useState(1);
+  useEffect(() => setFit(1), [page, width, height]);
+  const innerH = useRef(0);
+  const onInner = (h: number) => {
+    innerH.current = h;
+    const room = viewH - 2 * Math.round(28 * fit) - 6;
+    if (room > 0 && h > room + 1) setFit((f) => Math.max(0.4, f * Math.max(0.75, room / h)));
+  };
+  useEffect(() => {
+    if (innerH.current) onInner(innerH.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewH]);
 
   useEffect(() => {
     if (r) {
@@ -165,8 +179,10 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const len = stepText.length;
   // lange Schritte bekommen kleinere Schrift, damit alles ohne Scrollen passt
   const small = height < 720; // kleines Fenster oder kleines iPhone
-  const textSize = wide ? (len > 240 ? 28 : len > 140 ? 32 : 40) : len > 240 ? (small ? 18 : 20) : len > 140 ? (small ? 21 : 23) : small ? 24 : 28;
-  const noSize = len > 140 ? (wide ? 110 : small ? 60 : 84) : wide ? (small ? 150 : 200) : small ? 100 : 140;
+  const textBase = wide ? (len > 240 ? 28 : len > 140 ? 32 : 40) : len > 240 ? (small ? 18 : 20) : len > 140 ? (small ? 21 : 23) : small ? 24 : 28;
+  const noBase = len > 140 ? (wide ? 110 : small ? 60 : 84) : wide ? (small ? 150 : 200) : small ? 100 : 140;
+  const textSize = Math.max(16, Math.round(textBase * Math.max(fit, 0.6)));
+  const noSize = Math.max(44, Math.round(noBase * fit * fit));
   const mins = minutesIn(stepText);
   // Zutaten, die in diesem Schritt vorkommen, als kleine Pillen darunter
   const inStep = ingredients.filter((it) => mentions(stepText, it.x));
@@ -180,7 +196,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
       {/* Kopf: Titel, Fortschritt, Schließen */}
       <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         <View style={{ transform: [{ rotate: '-10deg' }] }}>
-          <Seal size={wide ? 58 : 46} />
+          <Seal size={wide ? 72 : 56} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.kicker}>KOCHMODUS</Text>
@@ -262,12 +278,12 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
 
       <View style={[{ flex: 1 }, WEB_NOSELECT]} {...pan.panHandlers}>
         <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: x }] }}>
-          <ScrollView contentContainerStyle={[s.page, { paddingHorizontal: wide ? 48 : 22 }]}>
-            <View style={[s.inner, wide && { maxWidth: 900 }]}>
+          <ScrollView onLayout={(e) => setViewH(e.nativeEvent.layout.height)} contentContainerStyle={[s.page, { paddingHorizontal: wide ? 48 : 22, paddingVertical: Math.round(28 * fit) }]}>
+            <View style={[s.inner, wide && { maxWidth: 900 }]} onLayout={(e) => onInner(e.nativeEvent.layout.height)}>
               {page === 0 && (
                 <>
-                  <DishArt kind={r.dish} width={wide ? 300 : 220} height={wide ? 225 : 165} />
-                  <Text style={s.big}>ALLES BEREIT?</Text>
+                  {fit > 0.5 && <DishArt kind={r.dish} width={Math.round((wide ? 300 : 220) * fit)} height={Math.round((wide ? 225 : 165) * fit)} />}
+                  <Text style={[s.big, fit < 1 && { fontSize: Math.round(56 * Math.max(0.6, fit)), lineHeight: Math.round(56 * Math.max(0.6, fit)), marginTop: Math.round(18 * fit) }]}>ALLES BEREIT?</Text>
                   <Text style={s.sub}>Leg dir das hier zurecht, dann geht’s los.</Text>
                   <View style={s.ingWrap}>
                     {ingredients.map((it, i) => (
@@ -287,7 +303,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   <Text style={s.of}>
                     SCHRITT {page} VON {steps.length}
                   </Text>
-                  <Text style={[s.stepText, { fontSize: textSize, lineHeight: Math.round(textSize * 1.4) }]}>{stepText}</Text>
+                  <Text style={[s.stepText, { fontSize: textSize, lineHeight: Math.round(textSize * 1.4), marginTop: Math.round(26 * fit) }]}>{stepText}</Text>
                   {inStep.length > 0 && (
                     <View style={[s.ingWrap, { marginTop: 18 }]}>
                       {inStep.map((it, i) => (
@@ -320,13 +336,13 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
               )}
               {page === last && (
                 <>
-                  <View style={{ transform: [{ scale: 1.6 }], marginVertical: 30 }}>
+                  <View style={{ transform: [{ scale: 1.6 * fit }], marginVertical: Math.round(30 * fit) }}>
                     <PlateIllustration />
                   </View>
                   <Text style={s.done}>Guten Appetit!</Text>
                   <Text style={s.sub}>Hmm, das duftet schon. Lass es dir schmecken!</Text>
-                  <View style={{ marginTop: 22, transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
-                    <Seal size={wide ? 120 : 96} />
+                  <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
+                    <Seal size={Math.round((wide ? 150 : 116) * fit)} />
                   </View>
                 </>
               )}
@@ -346,10 +362,12 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
         {wide && page > 0 && page < last && <Text style={s.hint}>Pfeiltasten oder Leertaste blättern · Esc beendet</Text>}
         {page < last ? (
           <Hov onPress={() => go(page + 1)} style={s.nextBtn} hoverStyle={s.nextHover} accessibilityLabel="Nächster Schritt">
+            <View style={BTN.frame} pointerEvents="none" />
             <Text style={s.nextText}>{page === 0 ? 'Los geht’s →' : page === steps.length ? 'Fertig →' : 'Weiter →'}</Text>
           </Hov>
         ) : (
           <Hov onPress={onClose} style={s.nextBtn} hoverStyle={s.nextHover}>
+            <View style={BTN.frame} pointerEvents="none" />
             <Text style={s.nextText}>Zurück zum Rezept</Text>
           </Hov>
         )}
@@ -364,6 +382,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
             <Text style={s.ringLabel}>{ringing.label}</Text>
             {ringing.step > 0 && <Text style={s.ringWhere}>Schritt {ringing.step}</Text>}
             <Hov onPress={() => removeTimer(ringing.id)} style={[s.nextBtn, { marginTop: 22, alignSelf: 'stretch' }]} hoverStyle={s.nextHover} accessibilityLabel="Wecker abstellen">
+              <View style={BTN.frame} pointerEvents="none" />
               <Text style={[s.nextText, { textAlign: 'center' }]}>Abstellen ✓</Text>
             </Hov>
             {ringing.step > 0 && ringing.step !== page && (
@@ -453,9 +472,9 @@ const s = StyleSheet.create({
   backBtn: { minHeight: 52, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 2, borderWidth: 1.5, borderColor: C.red },
   backText: { fontFamily: F.semibold, fontSize: 16, color: C.red },
   hint: { fontFamily: F.italic, fontSize: 15, color: C.ink, opacity: 0.7 },
-  nextBtn: { backgroundColor: C.red, borderRadius: 2, minHeight: 52, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
-  nextHover: { backgroundColor: '#B82E22', transform: [{ translateY: -2 }] },
-  nextText: { fontFamily: F.display, color: C.paper, fontSize: 26, letterSpacing: 0.5 },
+  nextBtn: BTN.box,
+  nextHover: BTN.hover,
+  nextText: BTN.text,
 });
 
 /** Findet "8 Minuten", "8 Min." oder "8-10 Minuten" (nimmt die größere Zahl). */
