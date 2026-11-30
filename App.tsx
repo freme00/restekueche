@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 import {
   ActivityIndicator,
+  Animated,
   Alert,
   KeyboardAvoidingView,
   Linking,
@@ -22,6 +23,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { DishArt } from './src/DishArt';
 import { HeroIllustration, PlateIllustration } from './src/Illustration';
+import { Bob, EASE, FadeIn, ND, PopIn, reduceMotion, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, matchLocal, Suggestion } from './src/recipes';
 import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
@@ -91,13 +93,53 @@ function Main() {
     if (loaded) saveState({ pantry, cuisine, maxMinutes, basics, persons });
   }, [loaded, pantry, cuisine, maxMinutes, basics, persons]);
 
+  // Seitenwechsel: vorwärts gleitet die neue Seite von rechts herein, zurück von links.
+  const slide = useRef(new Animated.Value(0)).current;
+  const fade = useRef(new Animated.Value(1)).current;
+  const mark = useRef(new Animated.Value(0)).current;
+  const [stepsW, setStepsW] = useState(0);
+
+  useEffect(() => {
+    const to = Math.min(step, 2);
+    if (reduceMotion()) mark.setValue(to);
+    else
+      Animated.spring(mark, {
+        toValue: to,
+        friction: 9,
+        tension: 90,
+        useNativeDriver: ND,
+      }).start();
+  }, [step, mark]);
+
   function go(next: Step) {
+    if (next === step) return;
+    const dir = next > step ? 1 : -1;
     setStep(next);
     setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
+    if (reduceMotion()) return;
+    slide.setValue(dir * 48);
+    fade.setValue(0);
+    Animated.parallel([
+      Animated.timing(slide, {
+        toValue: 0,
+        duration: 320,
+        easing: EASE,
+        useNativeDriver: ND,
+      }),
+      Animated.timing(fade, {
+        toValue: 1,
+        duration: 260,
+        easing: EASE,
+        useNativeDriver: ND,
+      }),
+    ]).start();
   }
 
   function addItems() {
-    const parts = input.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    const parts = input
+      .split(/[,;\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
     setInput('');
     if (!parts.length) return;
     setPantry((p) => {
@@ -160,169 +202,205 @@ function Main() {
               <Text style={s.tocLabel}>Einstellungen</Text>
             </Pressable>
           </View>
-          <View style={s.steps}>
+          <View style={s.steps} onLayout={(e) => setStepsW(e.nativeEvent.layout.width)}>
             {STEPS.map((label, i) => {
               const reachable = i === 0 || pantry.length > 0;
               const active = step === i;
               return (
-                <Pressable
-                  key={label}
-                  style={s.stepBtn}
-                  disabled={!reachable || busy}
-                  onPress={() => go(i as Step)}
-                  accessibilityState={{ selected: active }}
-                >
+                <Pressable key={label} style={s.stepBtn} disabled={!reachable || busy} onPress={() => go(i as Step)} accessibilityState={{ selected: active }}>
                   <View style={[s.stepInner, !reachable && { opacity: 0.35 }]}>
                     <Text style={[s.stepRoman, active && s.stepActive]}>{['I', 'II', 'III'][i]}</Text>
                     <Text style={[s.stepLabel, active && s.stepActive]}>{label}</Text>
                   </View>
-                  <View style={[s.stepMark, active && { backgroundColor: C.red }]} />
                 </Pressable>
               );
             })}
+            {stepsW > 0 && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  s.stepMark,
+                  {
+                    width: stepsW / 3 - 36,
+                    transform: [
+                      {
+                        translateX: mark.interpolate({
+                          inputRange: [0, 2],
+                          outputRange: [18, (stepsW * 2) / 3 + 18],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              />
+            )}
           </View>
         </View>
 
         <ScrollView ref={scrollRef} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-          {step === 0 && (
-            <>
-              <View style={s.heroArt}>
-                <HeroIllustration width={340} height={140} />
-              </View>
-              <View style={s.hero}>
-                <Text style={s.h1}>{'WAS NOCH\nDA IST'}</Text>
-                <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
-              </View>
-              <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
-
-              <View style={s.persons}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.basicsTitle}>WER ISST MIT?</Text>
-                  <Text style={s.basicsList}>{persons === 1 ? 'Nur ich.' : `Wir sind zu ${persons}.`}</Text>
+          <Animated.View style={{ opacity: fade, transform: [{ translateX: slide }] }}>
+            {step === 0 && (
+              <>
+                <View style={s.heroArt}>
+                  <HeroIllustration width={340} height={140} />
                 </View>
-                <Pressable style={[s.stepper, persons <= 1 && { opacity: 0.35 }]} disabled={persons <= 1} onPress={() => setPersons((n) => Math.max(1, n - 1))} accessibilityLabel="Eine Person weniger" hitSlop={6}>
-                  <Text style={s.stepperText}>−</Text>
-                </Pressable>
-                <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>{persons}</Text>
-                <Pressable style={[s.stepper, persons >= 8 && { opacity: 0.35 }]} disabled={persons >= 8} onPress={() => setPersons((n) => Math.min(8, n + 1))} accessibilityLabel="Eine Person mehr" hitSlop={6}>
-                  <Text style={s.stepperText}>+</Text>
-                </Pressable>
-              </View>
-
-              <Section n="Erster Gang" title="Die Überlebenden" />
-              <View style={s.addRow}>
-                <TextInput
-                  style={[s.input, { flex: 1 }]}
-                  value={input}
-                  onChangeText={setInput}
-                  onSubmitEditing={addItems}
-                  placeholder="z. B. 2 Eier, halbe Zucchini, Reis"
-                  placeholderTextColor={C.mut}
-                  returnKeyType="done"
-                  submitBehavior="submit"
-                />
-                <Pressable style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen">
-                  <Text style={s.addBtnText}>+</Text>
-                </Pressable>
-              </View>
-              <View style={s.chips}>
-                {pantry.length === 0 && <Text style={s.empty}>Noch nichts eingetragen.</Text>}
-                {pantry.map((x, i) => (
-                  <Pressable key={x + i} style={s.chip} onPress={() => setPantry((p) => p.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`}>
-                    <Text style={s.chipText} numberOfLines={1}>
-                      {x}
-                    </Text>
-                    <Text style={s.chipX}>×</Text>
-                  </Pressable>
-                ))}
-              </View>
-              {pantry.length > 0 && (
-                <Pressable onPress={clearAll} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8}>
-                  <Text style={s.link}>Alle entfernen</Text>
-                </Pressable>
-              )}
-              <Basics items={basics} onChange={setBasics} />
-            </>
-          )}
-
-          {step === 1 && (
-            <>
-              <Section first n="Zweiter Gang" title="Wohin geht die Reise?" big />
-              <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
-              <View style={s.list}>
-                {CUISINES.map((c) => (
-                  <Pressable
-                    key={c.key}
-                    onPress={() => {
-                      setCuisine(c.key);
-                      go(2);
-                    }}
-                    style={s.listRow}
-                  >
-                    <Text style={[s.listTitle, cuisine === c.key && { color: C.red }]}>{c.label.toUpperCase()}</Text>
-                    <Text style={s.listArrow}>{cuisine === c.key ? '●' : '→'}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <Section first n="Dritter Gang" title="Wie groß ist der Hunger?" big />
-              <Text style={s.note}>
-                {pantry.length} Zutaten · {cuisineName}
-              </Text>
-              <View style={s.list}>
-                {TIMES.map((t) => (
-                  <Pressable key={t.l} onPress={() => findRecipes(t.v)} style={s.listRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[s.listTitle, maxMinutes === t.v && { color: C.red }]}>{t.l.toUpperCase()}</Text>
-                      <Text style={s.listSub}>{t.d}</Text>
-                    </View>
-                    <Text style={s.listArrow}>→</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              <Section first n="Hauptgang" title="Die Resterampe" big />
-              <View style={s.metaBar}>
-                <Text style={s.metaCell}>{persons} {persons === 1 ? 'Person' : 'Pers.'}</Text>
-                <View style={s.tocDivider} />
-                <Text style={s.metaCell}>{cuisineName}</Text>
-                <View style={s.tocDivider} />
-                <Text style={s.metaCell}>{timeName}</Text>
-              </View>
-              {busy && (
-                <View style={{ alignItems: 'center', marginTop: 28, gap: 12 }}>
-                  <PlateIllustration />
-                  <ActivityIndicator color={C.red} />
-                  <Text style={s.src}>Claude denkt nach …</Text>
+                <View style={s.hero}>
+                  <Text style={s.h1}>{'WAS NOCH\nDA IST'}</Text>
+                  <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
                 </View>
-              )}
-              {!busy && !!note && <Text style={[s.note, { marginTop: 12 }]}>{note}</Text>}
-              {!busy && results?.length === 0 && (
-                <View style={{ alignItems: 'center', marginTop: 16, gap: 10 }}>
-                  <PlateIllustration />
-                  <Text style={s.empty}>Mit diesen Zutaten passt nichts. Versuch eine andere Küche oder trag mehr ein.</Text>
-                </View>
-              )}
-              {!busy && !!results?.length && (
-                <>
-                  <Text style={s.note}>Tipp auf ein Gericht, um die Zubereitung zu sehen.</Text>
-                  <View style={s.grid}>
-                    {results.map((r, i) => (
-                      <DishTile key={r.name + i} r={r} n={i + 1} onPress={() => setOpen(i)} />
-                    ))}
+                <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
+
+                <View style={s.persons}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.basicsTitle}>WER ISST MIT?</Text>
+                    <Text style={s.basicsList}>{persons === 1 ? 'Nur ich.' : `Wir sind zu ${persons}.`}</Text>
                   </View>
-                </>
-              )}
-            </>
-          )}
+                  <Pressable
+                    style={[s.stepper, persons <= 1 && { opacity: 0.35 }]}
+                    disabled={persons <= 1}
+                    onPress={() => setPersons((n) => Math.max(1, n - 1))}
+                    accessibilityLabel="Eine Person weniger"
+                    hitSlop={6}
+                  >
+                    <Text style={s.stepperText}>−</Text>
+                  </Pressable>
+                  <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>
+                    {persons}
+                  </Text>
+                  <Pressable
+                    style={[s.stepper, persons >= 8 && { opacity: 0.35 }]}
+                    disabled={persons >= 8}
+                    onPress={() => setPersons((n) => Math.min(8, n + 1))}
+                    accessibilityLabel="Eine Person mehr"
+                    hitSlop={6}
+                  >
+                    <Text style={s.stepperText}>+</Text>
+                  </Pressable>
+                </View>
+
+                <Section n="Erster Gang" title="Die Überlebenden" />
+                <View style={s.addRow}>
+                  <TextInput
+                    style={[s.input, { flex: 1 }]}
+                    value={input}
+                    onChangeText={setInput}
+                    onSubmitEditing={addItems}
+                    placeholder="z. B. 2 Eier, halbe Zucchini, Reis"
+                    placeholderTextColor={C.mut}
+                    returnKeyType="done"
+                    submitBehavior="submit"
+                  />
+                  <Pressable style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen">
+                    <Text style={s.addBtnText}>+</Text>
+                  </Pressable>
+                </View>
+                <View style={s.chips}>
+                  {pantry.length === 0 && <Text style={s.empty}>Noch nichts eingetragen.</Text>}
+                  {pantry.map((x, i) => (
+                    <PopIn key={x} style={{ maxWidth: '100%' }}>
+                      <Pressable style={s.chip} onPress={() => setPantry((p) => p.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`}>
+                        <Text style={s.chipText} numberOfLines={1}>
+                          {x}
+                        </Text>
+                        <Text style={s.chipX}>×</Text>
+                      </Pressable>
+                    </PopIn>
+                  ))}
+                </View>
+                {pantry.length > 0 && (
+                  <Pressable onPress={clearAll} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8}>
+                    <Text style={s.link}>Alle entfernen</Text>
+                  </Pressable>
+                )}
+                <Basics items={basics} onChange={setBasics} />
+              </>
+            )}
+
+            {step === 1 && (
+              <>
+                <Section first n="Zweiter Gang" title="Wohin geht die Reise?" big />
+                <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
+                <View style={s.list}>
+                  {CUISINES.map((c) => (
+                    <Pressable
+                      key={c.key}
+                      onPress={() => {
+                        setCuisine(c.key);
+                        go(2);
+                      }}
+                      style={s.listRow}
+                    >
+                      <Text style={[s.listTitle, cuisine === c.key && { color: C.red }]}>{c.label.toUpperCase()}</Text>
+                      <Text style={s.listArrow}>{cuisine === c.key ? '●' : '→'}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <Section first n="Dritter Gang" title="Wie groß ist der Hunger?" big />
+                <Text style={s.note}>
+                  {pantry.length} Zutaten · {cuisineName}
+                </Text>
+                <View style={s.list}>
+                  {TIMES.map((t) => (
+                    <Pressable key={t.l} onPress={() => findRecipes(t.v)} style={s.listRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[s.listTitle, maxMinutes === t.v && { color: C.red }]}>{t.l.toUpperCase()}</Text>
+                        <Text style={s.listSub}>{t.d}</Text>
+                      </View>
+                      <Text style={s.listArrow}>→</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <Section first n="Hauptgang" title="Die Resterampe" big />
+                <View style={s.metaBar}>
+                  <Text style={s.metaCell}>
+                    {persons} {persons === 1 ? 'Person' : 'Pers.'}
+                  </Text>
+                  <View style={s.tocDivider} />
+                  <Text style={s.metaCell}>{cuisineName}</Text>
+                  <View style={s.tocDivider} />
+                  <Text style={s.metaCell}>{timeName}</Text>
+                </View>
+                {busy && (
+                  <View style={{ alignItems: 'center', marginTop: 28, gap: 12 }}>
+                    <Bob>
+                      <PlateIllustration />
+                    </Bob>
+                    <ActivityIndicator color={C.red} />
+                    <Text style={s.src}>Claude denkt nach …</Text>
+                  </View>
+                )}
+                {!busy && !!note && <Text style={[s.note, { marginTop: 12 }]}>{note}</Text>}
+                {!busy && results?.length === 0 && (
+                  <View style={{ alignItems: 'center', marginTop: 16, gap: 10 }}>
+                    <PlateIllustration />
+                    <Text style={s.empty}>Mit diesen Zutaten passt nichts. Versuch eine andere Küche oder trag mehr ein.</Text>
+                  </View>
+                )}
+                {!busy && !!results?.length && (
+                  <>
+                    <Text style={s.note}>Tipp auf ein Gericht, um die Zubereitung zu sehen.</Text>
+                    <View style={s.grid}>
+                      {results.map((r, i) => (
+                        <FadeIn key={r.name + i} delay={i * 110} dy={22}>
+                          <DishTile r={r} n={i + 1} onPress={() => setOpen(i)} />
+                        </FadeIn>
+                      ))}
+                    </View>
+                  </>
+                )}
+              </>
+            )}
+          </Animated.View>
         </ScrollView>
 
         <View style={s.footer}>
@@ -346,7 +424,7 @@ function Main() {
         </View>
       </KeyboardAvoidingView>
 
-      <RecipeDetail r={open != null ? results?.[open] ?? null : null} n={(open ?? 0) + 1} onClose={() => setOpen(null)} />
+      <RecipeDetail r={open != null ? (results?.[open] ?? null) : null} n={(open ?? 0) + 1} onClose={() => setOpen(null)} />
 
       <Settings
         visible={settingsOpen}
@@ -376,7 +454,10 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   function add() {
-    const parts = text.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    const parts = text
+      .split(/[,;\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
     setText('');
     const next = [...items];
     for (const x of parts) if (!next.some((y) => y.toLowerCase() === x.toLowerCase())) next.push(x);
@@ -439,21 +520,30 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
 function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => void }) {
   const { width } = useWindowDimensions();
   const tileW = Math.floor((Math.min(width, 520) - 44 - 14) / 2);
+  const press = usePressScale();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.tile, { width: tileW }, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`${r.name}, Zubereitung öffnen`}>
-      <DishArt kind={r.dish} width={tileW} height={Math.round(tileW * 0.75)} />
-      <Text style={s.part}>Rezept {n}</Text>
-      <Text style={s.tileName} numberOfLines={3}>
-        {r.name.toUpperCase()}
-      </Text>
-      <Text style={s.tileMeta} numberOfLines={1}>
-        {r.timeMinutes} Min · {r.cuisine}
-      </Text>
-      {r.missing.length > 0 && (
-        <Text style={[s.tileMeta, { color: C.red }]} numberOfLines={1}>
-          fehlt: {r.missing.join(', ')}
+    <Pressable
+      onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={`${r.name}, Zubereitung öffnen`}
+    >
+      <Animated.View style={[s.tile, { width: tileW, transform: [{ scale: press.scale }] }]}>
+        <DishArt kind={r.dish} width={tileW} height={Math.round(tileW * 0.75)} />
+        <Text style={s.part}>Rezept {n}</Text>
+        <Text style={s.tileName} numberOfLines={3}>
+          {r.name.toUpperCase()}
         </Text>
-      )}
+        <Text style={s.tileMeta} numberOfLines={1}>
+          {r.timeMinutes} Min · {r.cuisine}
+        </Text>
+        {r.missing.length > 0 && (
+          <Text style={[s.tileMeta, { color: C.red }]} numberOfLines={1}>
+            fehlt: {r.missing.join(', ')}
+          </Text>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -471,9 +561,9 @@ function RecipeDetail({ r, n, onClose }: { r: Suggestion | null; n: number; onCl
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={[s.page, { paddingBottom: 48 }]}>
-            <View style={{ alignItems: 'center', marginTop: 8 }}>
+            <PopIn style={{ alignItems: 'center', marginTop: 8 }}>
               <DishArt kind={r.dish} width={240} height={180} />
-            </View>
+            </PopIn>
             <Text style={s.h3}>{r.name.toUpperCase()}</Text>
             <View style={s.metaBar}>
               <Text style={s.metaCell} numberOfLines={1}>
@@ -491,23 +581,23 @@ function RecipeDetail({ r, n, onClose }: { r: Suggestion | null; n: number; onCl
             <Text style={s.detailHead}>ZUTATEN</Text>
             {r.used.map((x, i) => (
               <Text key={'u' + i} style={s.ing}>
-                <Text style={{ color: C.red }}>●  </Text>
+                <Text style={{ color: C.red }}>● </Text>
                 {x}
               </Text>
             ))}
             {r.missing.map((x, i) => (
               <Text key={'m' + i} style={[s.ing, { color: C.red }]}>
-                ○  {x} <Text style={{ color: C.mut, fontFamily: F.italic }}>fehlt</Text>
+                ○ {x} <Text style={{ color: C.mut, fontFamily: F.italic }}>fehlt</Text>
               </Text>
             ))}
             {r.basics.length > 0 && <Text style={[s.ing, { color: C.mut, fontFamily: F.italic }]}>aus dem Vorrat: {r.basics.join(', ')}</Text>}
 
             <Text style={s.detailHead}>ZUBEREITUNG</Text>
             {r.steps.map((st, i) => (
-              <View key={i} style={s.stepRow}>
+              <FadeIn key={i} delay={250 + i * 90} style={s.stepRow}>
                 <Text style={s.stepNo}>{i + 1}</Text>
                 <Text style={s.step}>{st}</Text>
-              </View>
+              </FadeIn>
             ))}
           </ScrollView>
         </View>
@@ -539,8 +629,8 @@ function Settings(props: { visible: boolean; apiKey: string; onClose: () => void
           secureTextEntry
         />
         <Text style={s.note}>
-          Der Schlüssel wird nur verschlüsselt auf diesem iPhone gespeichert und direkt an Anthropic geschickt. Ohne Schlüssel nutzt die App die
-          eingebaute Rezeptsammlung.
+          Der Schlüssel wird nur verschlüsselt auf diesem iPhone gespeichert und direkt an Anthropic geschickt. Ohne Schlüssel nutzt die App die eingebaute
+          Rezeptsammlung.
         </Text>
         <Pressable onPress={() => Linking.openURL('https://platform.claude.com/settings/keys')} style={s.linkBtn} hitSlop={8}>
           <Text style={s.link}>Schlüssel erstellen</Text>
@@ -568,20 +658,66 @@ function Settings(props: { visible: boolean; apiKey: string; onClose: () => void
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  page: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 32, backgroundColor: C.bg, flexGrow: 1 },
+  page: {
+    paddingHorizontal: 22,
+    paddingTop: 6,
+    paddingBottom: 32,
+    backgroundColor: C.bg,
+    flexGrow: 1,
+  },
   headerWrap: { paddingHorizontal: 22, paddingTop: 6, backgroundColor: C.bg },
-  steps: { flexDirection: 'row', borderBottomWidth: HAIRLINE, borderColor: C.line },
-  stepBtn: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', minHeight: 44 },
-  stepInner: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 10, paddingBottom: 8 },
+  steps: {
+    flexDirection: 'row',
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+  },
+  stepBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    minHeight: 44,
+  },
+  stepInner: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
   stepRoman: { fontFamily: F.display, fontSize: 20, color: C.mut },
   stepLabel: { fontFamily: F.body, fontSize: 14, color: C.ink },
-  stepMark: { height: 2, alignSelf: 'stretch', marginHorizontal: 18, marginBottom: -1, backgroundColor: 'transparent' },
+  stepMark: {
+    position: 'absolute',
+    left: 0,
+    bottom: -1,
+    height: 2,
+    backgroundColor: C.red,
+  },
   stepActive: { color: C.red },
   list: { marginTop: 8, borderTopWidth: HAIRLINE, borderColor: C.line },
-  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
-  listTitle: { fontFamily: F.display, fontSize: 32, lineHeight: 36, color: C.ink, paddingTop: 4 },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 64,
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+    paddingVertical: 10,
+  },
+  listTitle: {
+    fontFamily: F.display,
+    fontSize: 32,
+    lineHeight: 36,
+    color: C.ink,
+    paddingTop: 4,
+  },
   listSub: { fontFamily: F.italic, fontSize: 14, color: C.mut },
-  listArrow: { fontFamily: F.body, fontSize: 20, color: C.red, paddingLeft: 12 },
+  listArrow: {
+    fontFamily: F.body,
+    fontSize: 20,
+    color: C.red,
+    paddingLeft: 12,
+  },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -594,24 +730,98 @@ const s = StyleSheet.create({
     minHeight: 72,
   },
   backBtn: { minHeight: 44, justifyContent: 'center' },
-  nextBtn: { backgroundColor: C.red, borderRadius: 2, minHeight: 52, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
+  nextBtn: {
+    backgroundColor: C.red,
+    borderRadius: 2,
+    minHeight: 52,
+    paddingHorizontal: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modal: { flex: 1, padding: 22, paddingTop: 32, backgroundColor: C.bg },
-  tocBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 52 },
-  brand: { fontFamily: F.display, fontSize: 28, lineHeight: 30, color: C.red, letterSpacing: 0.5, paddingTop: 4 },
+  tocBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+    minHeight: 52,
+  },
+  brand: {
+    fontFamily: F.display,
+    fontSize: 28,
+    lineHeight: 30,
+    color: C.red,
+    letterSpacing: 0.5,
+    paddingTop: 4,
+  },
   tocLabel: { fontFamily: F.italic, fontSize: 14, color: C.mut },
-  tocDivider: { width: HAIRLINE, alignSelf: 'stretch', backgroundColor: C.line, marginHorizontal: 12 },
+  tocDivider: {
+    width: HAIRLINE,
+    alignSelf: 'stretch',
+    backgroundColor: C.line,
+    marginHorizontal: 12,
+  },
   tocBtn: { minHeight: 44, justifyContent: 'center' },
   heroArt: { alignItems: 'center', marginTop: 18, marginHorizontal: -10 },
-  hero: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 14, gap: 12 },
-  h1: { fontFamily: F.display, fontSize: 64, lineHeight: 60, color: C.red, letterSpacing: -0.5, paddingTop: 6, flexShrink: 1 },
-  tagline: { fontFamily: F.display, fontSize: 21, lineHeight: 23, color: C.red, textAlign: 'left', marginTop: 8 },
-  lead: { fontFamily: F.body, fontSize: 17, lineHeight: 26, color: C.ink, marginTop: 16 },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    gap: 12,
+  },
+  h1: {
+    fontFamily: F.display,
+    fontSize: 64,
+    lineHeight: 60,
+    color: C.red,
+    letterSpacing: -0.5,
+    paddingTop: 6,
+    flexShrink: 1,
+  },
+  tagline: {
+    fontFamily: F.display,
+    fontSize: 21,
+    lineHeight: 23,
+    color: C.red,
+    textAlign: 'left',
+    marginTop: 8,
+  },
+  lead: {
+    fontFamily: F.body,
+    fontSize: 17,
+    lineHeight: 26,
+    color: C.ink,
+    marginTop: 16,
+  },
   sectionFirst: { marginTop: 14, borderTopWidth: 0, paddingTop: 8 },
-  sectionWrap: { marginTop: 30, marginBottom: 10, alignItems: 'center', borderTopWidth: HAIRLINE, borderColor: C.line, paddingTop: 16 },
+  sectionWrap: {
+    marginTop: 30,
+    marginBottom: 10,
+    alignItems: 'center',
+    borderTopWidth: HAIRLINE,
+    borderColor: C.line,
+    paddingTop: 16,
+  },
   part: { fontFamily: F.body, fontSize: 13, color: C.ink, textAlign: 'center' },
-  section: { fontFamily: F.display, fontSize: 34, lineHeight: 36, color: C.ink, textAlign: 'center', marginTop: 4, paddingTop: 4 },
+  section: {
+    fontFamily: F.display,
+    fontSize: 34,
+    lineHeight: 36,
+    color: C.ink,
+    textAlign: 'center',
+    marginTop: 4,
+    paddingTop: 4,
+  },
   sectionBig: { fontSize: 42, lineHeight: 44, color: C.red },
-  label: { fontFamily: F.semibold, fontSize: 15, color: C.ink, marginTop: 24, marginBottom: 10 },
+  label: {
+    fontFamily: F.semibold,
+    fontSize: 15,
+    color: C.ink,
+    marginTop: 24,
+    marginBottom: 10,
+  },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   input: {
     fontFamily: F.body,
@@ -623,9 +833,24 @@ const s = StyleSheet.create({
     color: C.ink,
     backgroundColor: 'transparent',
   },
-  addBtn: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.red, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  addBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    borderWidth: HAIRLINE,
+    borderColor: C.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
   addBtnText: { color: C.red, fontSize: 24, marginTop: -2 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, justifyContent: 'center' },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+    justifyContent: 'center',
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -639,21 +864,93 @@ const s = StyleSheet.create({
   },
   chipText: { fontFamily: F.body, fontSize: 15, color: C.ink, flexShrink: 1 },
   chipX: { fontSize: 17, color: C.red },
-  empty: { fontFamily: F.italic, color: C.mut, fontSize: 15, textAlign: 'center' },
-  linkBtn: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', marginTop: 8 },
-  link: { fontFamily: F.semibold, color: C.red, fontSize: 15, textDecorationLine: 'underline' },
-  opt: { borderWidth: HAIRLINE, borderColor: C.line, borderRadius: 999, paddingHorizontal: 15, minHeight: 40, justifyContent: 'center' },
+  empty: {
+    fontFamily: F.italic,
+    color: C.mut,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  linkBtn: {
+    alignSelf: 'flex-start',
+    minHeight: 32,
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  link: {
+    fontFamily: F.semibold,
+    color: C.red,
+    fontSize: 15,
+    textDecorationLine: 'underline',
+  },
+  opt: {
+    borderWidth: HAIRLINE,
+    borderColor: C.line,
+    borderRadius: 999,
+    paddingHorizontal: 15,
+    minHeight: 40,
+    justifyContent: 'center',
+  },
   optOn: { backgroundColor: C.red, borderColor: C.red },
   optText: { fontFamily: F.body, fontSize: 15, color: C.ink },
   optTextOn: { color: C.paper },
-  basics: { marginTop: 26, borderTopWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
-  persons: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22, borderTopWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
-  stepper: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
-  stepperText: { fontFamily: F.body, fontSize: 22, color: C.red, marginTop: -2 },
-  personsNo: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.red, minWidth: 30, textAlign: 'center', paddingTop: 4 },
-  basicsHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  basicsTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 24, color: C.ink, paddingTop: 2 },
-  basicsList: { fontFamily: F.italic, fontSize: 14, color: C.mut, marginTop: 2 },
+  basics: {
+    marginTop: 26,
+    borderTopWidth: HAIRLINE,
+    borderColor: C.line,
+    paddingVertical: 10,
+  },
+  persons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 22,
+    borderTopWidth: HAIRLINE,
+    borderColor: C.line,
+    paddingVertical: 10,
+  },
+  stepper: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    borderWidth: HAIRLINE,
+    borderColor: C.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperText: {
+    fontFamily: F.body,
+    fontSize: 22,
+    color: C.red,
+    marginTop: -2,
+  },
+  personsNo: {
+    fontFamily: F.display,
+    fontSize: 40,
+    lineHeight: 44,
+    color: C.red,
+    minWidth: 30,
+    textAlign: 'center',
+    paddingTop: 4,
+  },
+  basicsHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 44,
+  },
+  basicsTitle: {
+    fontFamily: F.display,
+    fontSize: 22,
+    lineHeight: 24,
+    color: C.ink,
+    paddingTop: 2,
+  },
+  basicsList: {
+    fontFamily: F.italic,
+    fontSize: 14,
+    color: C.mut,
+    marginTop: 2,
+  },
   chipLine: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -666,22 +963,129 @@ const s = StyleSheet.create({
     paddingRight: 10,
     gap: 6,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22, marginTop: 14 },
-  tile: { alignItems: 'center', paddingBottom: 6, borderBottomWidth: HAIRLINE, borderColor: C.line },
-  tileName: { fontFamily: F.display, fontSize: 24, lineHeight: 25, color: C.red, textAlign: 'center', marginTop: 2, paddingTop: 3 },
-  tileMeta: { fontFamily: F.italic, fontSize: 13, color: C.mut, textAlign: 'center', marginTop: 4 },
-  detailBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6, borderBottomWidth: HAIRLINE, borderColor: C.line, marginHorizontal: 0 },
-  detailHead: { fontFamily: F.display, fontSize: 26, lineHeight: 28, color: C.ink, marginTop: 24, marginBottom: 4, paddingTop: 2, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingBottom: 4 },
-  primary: { backgroundColor: C.red, borderRadius: 2, minHeight: 56, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
-  primaryText: { fontFamily: F.display, color: C.paper, fontSize: 26, letterSpacing: 0.5 },
-  src: { fontFamily: F.italic, fontSize: 13, color: C.mut, marginTop: 8, textAlign: 'center' },
-  note: { fontFamily: F.body, fontSize: 14, color: C.mut, marginVertical: 6, lineHeight: 20, textAlign: 'center' },
-  h3: { fontFamily: F.display, fontSize: 34, lineHeight: 35, color: C.red, textAlign: 'center', marginTop: 4, paddingTop: 4 },
-  metaBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 36, marginTop: 12 },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 22,
+    marginTop: 14,
+  },
+  tile: {
+    alignItems: 'center',
+    paddingBottom: 6,
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+  },
+  tileName: {
+    fontFamily: F.display,
+    fontSize: 24,
+    lineHeight: 25,
+    color: C.red,
+    textAlign: 'center',
+    marginTop: 2,
+    paddingTop: 3,
+  },
+  tileMeta: {
+    fontFamily: F.italic,
+    fontSize: 13,
+    color: C.mut,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  detailBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 6,
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+    marginHorizontal: 0,
+  },
+  detailHead: {
+    fontFamily: F.display,
+    fontSize: 26,
+    lineHeight: 28,
+    color: C.ink,
+    marginTop: 24,
+    marginBottom: 4,
+    paddingTop: 2,
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+    paddingBottom: 4,
+  },
+  primary: {
+    backgroundColor: C.red,
+    borderRadius: 2,
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 26,
+  },
+  primaryText: {
+    fontFamily: F.display,
+    color: C.paper,
+    fontSize: 26,
+    letterSpacing: 0.5,
+  },
+  src: {
+    fontFamily: F.italic,
+    fontSize: 13,
+    color: C.mut,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  note: {
+    fontFamily: F.body,
+    fontSize: 14,
+    color: C.mut,
+    marginVertical: 6,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  h3: {
+    fontFamily: F.display,
+    fontSize: 34,
+    lineHeight: 35,
+    color: C.red,
+    textAlign: 'center',
+    marginTop: 4,
+    paddingTop: 4,
+  },
+  metaBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: HAIRLINE,
+    borderBottomWidth: HAIRLINE,
+    borderColor: C.line,
+    minHeight: 36,
+    marginTop: 12,
+  },
   metaCell: { fontFamily: F.body, fontSize: 13, color: C.ink, flexShrink: 1 },
-  why: { fontFamily: F.italic, fontSize: 15, color: C.ink, marginTop: 12, lineHeight: 22, textAlign: 'center' },
+  why: {
+    fontFamily: F.italic,
+    fontSize: 15,
+    color: C.ink,
+    marginTop: 12,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
   ing: { fontFamily: F.body, fontSize: 15, color: C.ink, paddingVertical: 3 },
   stepRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  stepNo: { fontFamily: F.display, fontSize: 28, color: C.red, width: 22, lineHeight: 28 },
-  step: { flex: 1, fontFamily: F.body, fontSize: 15, color: C.ink, lineHeight: 22 },
+  stepNo: {
+    fontFamily: F.display,
+    fontSize: 28,
+    color: C.red,
+    width: 22,
+    lineHeight: 28,
+  },
+  step: {
+    flex: 1,
+    fontFamily: F.body,
+    fontSize: 15,
+    color: C.ink,
+    lineHeight: 22,
+  },
 });
