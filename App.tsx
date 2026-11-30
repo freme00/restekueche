@@ -376,7 +376,6 @@ function Main() {
                       <PlateIllustration />
                     </Bob>
                     <ActivityIndicator color={C.red} />
-                    <Text style={s.src}>Claude denkt nach …</Text>
                   </View>
                 )}
                 {!busy && !!note && <Text style={[s.note, { marginTop: 12 }]}>{note}</Text>}
