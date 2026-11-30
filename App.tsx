@@ -245,7 +245,7 @@ function Main() {
                   <HeroIllustration width={340} height={140} />
                 </View>
                 <View style={s.hero}>
-                  <Text style={s.h1}>{'WAS NOCH\nDA IST'}</Text>
+                  <Text style={s.h1}>{'WAS IST\nNOCH DA?'}</Text>
                   <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
                 </View>
                 <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
@@ -423,7 +423,7 @@ function Main() {
         </View>
       </KeyboardAvoidingView>
 
-      <RecipeDetail r={open != null ? (results?.[open] ?? null) : null} n={(open ?? 0) + 1} onClose={() => setOpen(null)} />
+      <RecipeDetail r={open != null ? (results?.[open] ?? null) : null} n={(open ?? 0) + 1} persons={persons} onClose={() => setOpen(null)} />
 
       <Settings
         visible={settingsOpen}
@@ -547,61 +547,95 @@ function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => 
   );
 }
 
-/** Aufgeschlagene Rezeptseite mit Zutaten und Zubereitungsschritten. */
-function RecipeDetail({ r, n, onClose }: { r: Suggestion | null; n: number; onClose: () => void }) {
+/** Aufgeschlagene Rezeptseite: wie eine Doppelseite im Kochbuch. */
+function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: number; persons: number; onClose: () => void }) {
+  const { width } = useWindowDimensions();
+  const artW = Math.min(Math.min(width, 520) - 44, 340);
+  const no = String(n).padStart(2, '0');
+  const ingredients = r
+    ? [
+        ...r.used.map((x) => ({ x, tag: 'da', tone: 'ink' as const })),
+        ...r.missing.map((x) => ({ x, tag: 'fehlt', tone: 'red' as const })),
+        ...r.basics.map((x) => ({ x, tag: 'Schatzkästchen', tone: 'mut' as const })),
+      ]
+    : [];
   return (
     <Modal visible={!!r} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {r && (
         <View style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={s.detailBar}>
-            <Text style={s.part}>Rezept {n}</Text>
-            <Pressable onPress={onClose} hitSlop={10} style={s.tocBtn} accessibilityLabel="Rezept schließen">
-              <Text style={s.link}>Schließen</Text>
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={[s.page, { paddingBottom: 48 }]}>
-            <PopIn style={{ alignItems: 'center', marginTop: 8 }}>
-              <DishArt kind={r.dish} width={240} height={180} />
-            </PopIn>
-            <Text style={s.h3}>{r.name.toUpperCase()}</Text>
-            <View style={s.metaBar}>
-              <Text style={s.metaCell} numberOfLines={1}>
-                {r.cuisine}
+          <ScrollView contentContainerStyle={[s.page, { paddingTop: 0, paddingBottom: 56 }]}>
+            {/* Kopf: rosa Fläche mit großer Nummer und Zeichnung */}
+            <View style={s.dHero}>
+              <View style={s.dHeroBar}>
+                <Text style={s.dKicker}>REZEPT NR. {no}</Text>
+                <Pressable onPress={onClose} hitSlop={10} style={s.dClose} accessibilityLabel="Rezept schließen">
+                  <Text style={s.dCloseX}>×</Text>
+                </Pressable>
+              </View>
+              <Text style={s.dBigNo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {no}
               </Text>
-              <View style={s.tocDivider} />
-              <Text style={s.metaCell}>{r.timeMinutes} Min</Text>
-              <View style={s.tocDivider} />
-              <Text style={s.metaCell} numberOfLines={1}>
-                {r.portions}
-              </Text>
+              <PopIn style={{ alignItems: 'center' }}>
+                <DishArt kind={r.dish} width={artW} height={Math.round(artW * 0.75)} />
+              </PopIn>
             </View>
-            {!!r.why && <Text style={s.why}>{r.why}</Text>}
 
-            <Text style={s.detailHead}>ZUTATEN</Text>
-            {r.used.map((x, i) => (
-              <Text key={'u' + i} style={s.ing}>
-                <Text style={{ color: C.red }}>● </Text>
-                {x}
-              </Text>
-            ))}
-            {r.missing.map((x, i) => (
-              <Text key={'m' + i} style={[s.ing, { color: C.red }]}>
-                ○ {x} <Text style={{ color: C.mut, fontFamily: F.italic }}>fehlt</Text>
-              </Text>
-            ))}
-            {r.basics.length > 0 && <Text style={[s.ing, { color: C.mut, fontFamily: F.italic }]}>aus dem Vorrat: {r.basics.join(', ')}</Text>}
+            <FadeIn delay={120}>
+              <Text style={s.dCuisine}>{r.cuisine}</Text>
+              <Text style={s.dTitle}>{r.name.toUpperCase()}</Text>
+            </FadeIn>
 
-            <Text style={s.detailHead}>ZUBEREITUNG</Text>
+            <FadeIn delay={200} style={s.dStats}>
+              <Stat value={String(r.timeMinutes)} label="Minuten" />
+              <View style={s.dStatLine} />
+              <Stat value={String(persons)} label={persons === 1 ? 'Person' : 'Personen'} />
+              <View style={s.dStatLine} />
+              <Stat value={String(r.steps.length)} label="Schritte" />
+            </FadeIn>
+
+            {!!r.why && (
+              <FadeIn delay={280} style={s.dQuote}>
+                <Text style={s.dQuoteMark}>“</Text>
+                <Text style={s.dQuoteText}>{r.why}</Text>
+              </FadeIn>
+            )}
+
+            <Section n="Kapitel I" title="Was du brauchst" />
+            <View style={s.dList}>
+              {ingredients.map((it, i) => (
+                <View key={it.x + i} style={s.dIngRow}>
+                  <Text style={[s.dIngName, it.tone === 'red' && { color: C.red }, it.tone === 'mut' && { color: C.mut }]}>{it.x}</Text>
+                  <View style={s.dLeader} />
+                  <Text style={[s.dIngTag, it.tone === 'red' && { color: C.red }]}>{it.tag}</Text>
+                </View>
+              ))}
+            </View>
+
+            <Section n="Kapitel II" title="So geht's" />
             {r.steps.map((st, i) => (
-              <FadeIn key={i} delay={250 + i * 90} style={s.stepRow}>
-                <Text style={s.stepNo}>{i + 1}</Text>
-                <Text style={s.step}>{st}</Text>
+              <FadeIn key={i} delay={150 + i * 90} style={[s.dStep, i === r.steps.length - 1 && { borderBottomWidth: 0 }]}>
+                <Text style={s.dStepNo}>{i + 1}</Text>
+                <Text style={s.dStepText}>{st}</Text>
               </FadeIn>
             ))}
+
+            <View style={s.dEnd}>
+              <PlateIllustration />
+              <Text style={s.dEndText}>Guten Appetit!</Text>
+            </View>
           </ScrollView>
         </View>
       )}
     </Modal>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={s.dStat}>
+      <Text style={s.dStatValue}>{value}</Text>
+      <Text style={s.dStatLabel}>{label.toUpperCase()}</Text>
+    </View>
   );
 }
 
@@ -991,6 +1025,32 @@ const s = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
   },
+  dHero: { backgroundColor: C.pink, marginHorizontal: -22, paddingHorizontal: 22, paddingBottom: 18, overflow: 'hidden' },
+  dHeroBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 18, zIndex: 2 },
+  dKicker: { fontFamily: F.semibold, fontSize: 12, letterSpacing: 2.5, color: C.ink },
+  dClose: { width: 44, height: 44, borderRadius: 999, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+  dCloseX: { fontSize: 26, color: C.red, marginTop: -3 },
+  dBigNo: { position: 'absolute', right: -6, bottom: -40, fontFamily: F.display, fontSize: 220, lineHeight: 220, color: '#EDA08F' },
+  dCuisine: { fontFamily: F.italic, fontSize: 16, color: C.mut, textAlign: 'center', marginTop: 22 },
+  dTitle: { fontFamily: F.display, fontSize: 54, lineHeight: 52, color: C.red, textAlign: 'center', marginTop: 4, paddingTop: 6, letterSpacing: -0.3 },
+  dStats: { flexDirection: 'row', alignItems: 'stretch', marginTop: 20, borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line },
+  dStat: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  dStatLine: { width: HAIRLINE, backgroundColor: C.line },
+  dStatValue: { fontFamily: F.display, fontSize: 44, lineHeight: 46, color: C.ink, paddingTop: 4 },
+  dStatLabel: { fontFamily: F.body, fontSize: 11, letterSpacing: 2, color: C.mut },
+  dQuote: { marginTop: 18, paddingHorizontal: 12, alignItems: 'center' },
+  dQuoteMark: { fontFamily: F.display, fontSize: 80, lineHeight: 64, color: C.red, height: 44 },
+  dQuoteText: { fontFamily: F.italic, fontSize: 19, lineHeight: 28, color: C.ink, textAlign: 'center' },
+  dList: { marginTop: 4 },
+  dIngRow: { flexDirection: 'row', alignItems: 'flex-end', paddingVertical: 9, gap: 8 },
+  dIngName: { fontFamily: F.body, fontSize: 17, color: C.ink, flexShrink: 1 },
+  dLeader: { flex: 1, borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: C.mut, marginBottom: 6, minWidth: 16 },
+  dIngTag: { fontFamily: F.italic, fontSize: 14, color: C.mut },
+  dStep: { flexDirection: 'row', gap: 16, paddingVertical: 14, borderBottomWidth: HAIRLINE, borderColor: C.line },
+  dStepNo: { fontFamily: F.display, fontSize: 52, lineHeight: 50, color: C.red, width: 34, textAlign: 'center', paddingTop: 4 },
+  dStepText: { flex: 1, fontFamily: F.body, fontSize: 17, lineHeight: 26, color: C.ink, paddingTop: 4 },
+  dEnd: { alignItems: 'center', marginTop: 34, gap: 6 },
+  dEndText: { fontFamily: F.displayItalic, fontSize: 32, color: C.red },
   detailBar: {
     flexDirection: 'row',
     alignItems: 'center',
