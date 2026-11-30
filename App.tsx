@@ -850,11 +850,8 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
             <View style={s.dEnd}>
               <PlateIllustration />
               <Text style={s.dEndText}>Guten Appetit!</Text>
-              <Hov onPress={() => setCook(true)} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
-                <Text style={s.primaryText}>Kochmodus starten</Text>
-              </Hov>
-              <Hov onPress={onClose} style={[s.linkBtn, { marginTop: 10, alignSelf: 'center' }]} accessibilityRole="button" hoverStyle={{ opacity: 0.6 }}>
-                <Text style={s.link}>Zurück zu den Rezepten</Text>
+              <Hov onPress={onClose} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
+                <Text style={s.primaryText}>Zurück zu den Rezepten</Text>
               </Hov>
             </View>
             </View>
