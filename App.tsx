@@ -23,9 +23,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CookMode } from './src/CookMode';
 import { DishArt } from './src/DishArt';
+import { KitchenScene } from './src/KitchenScene';
 import { Vignette } from './src/Vignette';
 import { HeroIllustration, PlateIllustration } from './src/Illustration';
-import { Bob, EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
+import { EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, matchLocal, normalize, Suggestion } from './src/recipes';
 import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
@@ -450,9 +451,7 @@ function Main() {
                 </View>
                 {busy && (
                   <View style={{ alignItems: 'center', marginTop: 28, gap: 12 }}>
-                    <Bob>
-                      <PlateIllustration />
-                    </Bob>
+                    <KitchenScene width={wide ? 380 : 280} />
                     <ActivityIndicator color={C.red} />
                     <LoadingLine />
                   </View>
