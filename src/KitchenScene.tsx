@@ -1,19 +1,22 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { ND, reduceMotion } from './motion';
 import { C } from './theme';
 
-// Ladeanimation: eine Köchin mit braunen Locken schnippelt Möhren, im Topf blubbert es, ein Herzchen steigt auf.
+// Ladeanimation: eine Köchin im flächigen Stil (ohne Gesicht, große braune Lockenmähne, Ringelärmel) schnippelt ruhig Möhren,
+// im Topf dampft es, ab und zu steigt ein Herzchen auf.
 // Jede bewegte Teilfigur ist eine eigene SVG-Ebene, die als Ganzes animiert wird (läuft im Browser und auf dem iPhone).
 const VB_W = 240;
 const VB_H = 160;
 const line = { stroke: C.ink, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 const thin = { ...line, strokeWidth: 1.1 };
 const CREAM = '#FFFDF5';
-const HAIR = '#7A4A2B';
-const HAIR_DARK = '#5A341C';
-const SKIN = '#FBE3D0';
+const HAIR = '#5E4331';
+const HAIR_DARK = '#3A2A1F';
+const SKIN = '#B98760';
+const SHIRT = '#F4F1EA';
+const STRIPE = '#1F1B17';
 const CARROT = '#E8893A';
 const GREEN = '#7FA05A';
 const TILE = '#E8DDC2';
@@ -26,75 +29,59 @@ function Layer({ w, h, children }: { w: number; h: number; children: ReactNode }
   );
 }
 
-/** Eine Locke: kleiner gefüllter Kringel. */
-const Curl = (x: number, y: number, r = 4.2) => (
-  <G key={`${x}-${y}`}>
-    <Circle cx={x} cy={y} r={r} fill={HAIR} />
-    <Circle cx={x} cy={y} r={r} {...thin} />
-    <Path d={`M${x - r * 0.45} ${y} q${r * 0.45} ${-r * 0.6} ${r * 0.6} ${r * 0.1}`} stroke={HAIR_DARK} strokeWidth={0.9} fill="none" strokeLinecap="round" />
-  </G>
-);
-
 export function KitchenScene({ width = 300 }: { width?: number }) {
   const w = width;
   const h = (width * VB_H) / VB_W;
   const k = w / VB_W; // Pixel pro viewBox-Einheit
   const chop = useRef(new Animated.Value(0)).current;
   const steam = useRef(new Animated.Value(0)).current;
-  const bob = useRef(new Animated.Value(0)).current;
-  const blink = useRef(new Animated.Value(1)).current;
+  const sway = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (reduceMotion()) return;
+    const ease = Easing.inOut(Easing.sin);
     const loops = [
+      // ruhiges Schneiden: etwa ein Schnitt pro Sekunde
       Animated.loop(
         Animated.sequence([
-          Animated.timing(chop, { toValue: 1, duration: 230, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
-          Animated.timing(chop, { toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: ND }),
+          Animated.timing(chop, { toValue: 1, duration: 520, easing: ease, useNativeDriver: ND }),
+          Animated.timing(chop, { toValue: 0, duration: 480, easing: ease, useNativeDriver: ND }),
         ]),
       ),
-      Animated.loop(Animated.timing(steam, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: ND })),
+      Animated.loop(Animated.timing(steam, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: ND })),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(bob, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
-          Animated.timing(bob, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
-        ]),
-      ),
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(2600),
-          Animated.timing(blink, { toValue: 0.1, duration: 70, useNativeDriver: ND }),
-          Animated.timing(blink, { toValue: 1, duration: 90, useNativeDriver: ND }),
+          Animated.timing(sway, { toValue: 1, duration: 2600, easing: ease, useNativeDriver: ND }),
+          Animated.timing(sway, { toValue: 0, duration: 2600, easing: ease, useNativeDriver: ND }),
         ]),
       ),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(heart, { toValue: 1, duration: 2400, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
-          Animated.delay(900),
+          Animated.delay(1600),
+          Animated.timing(heart, { toValue: 1, duration: 3600, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
           Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
         ]),
       ),
     ];
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [chop, steam, bob, blink, heart]);
+  }, [chop, steam, sway, heart]);
 
-  const armRot = chop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-18deg'] });
-  const headRot = bob.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] });
-  const curlSwing = bob.interpolate({ inputRange: [0, 1], outputRange: ['5deg', '-5deg'] });
-  const hop = (d: number) => chop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -d * k, -d * 0.4 * k] });
-  const steamY = steam.interpolate({ inputRange: [0, 1], outputRange: [6 * k, -14 * k] });
-  const steamO = steam.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 1, 0.8, 0] });
-  const lid = chop.interpolate({ inputRange: [0, 1], outputRange: [0, -1.6 * k] });
-  const heartY = heart.interpolate({ inputRange: [0, 1], outputRange: [0, -38 * k] });
-  const heartX = heart.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 4 * k, 0, -4 * k, 0] });
-  const heartO = heart.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 1, 0] });
-  const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1, 1.1] });
+  const armRot = chop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-11deg'] });
+  const headRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-2.5deg', '2.5deg'] });
+  const hop = (d: number) => chop.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [0, -d * 0.6 * k, 0, 0] });
+  const steamY = steam.interpolate({ inputRange: [0, 1], outputRange: [6 * k, -12 * k] });
+  const steamO = steam.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [0, 0.9, 0.7, 0] });
+  const heartY = heart.interpolate({ inputRange: [0, 1], outputRange: [0, -34 * k] });
+  const heartX = heart.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 3 * k, 0] });
+  const heartO = heart.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 1, 1, 0] });
+  const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
   const full = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };
+  const headTf = { transformOrigin: `${108 * k}px ${60 * k}px`, transform: [{ rotate: headRot }] };
 
   return (
-    <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit braunen Locken schnippelt Möhren, im Topf blubbert es">
+    <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit brauner Lockenmähne schnippelt Möhren, im Topf dampft es">
       {/* ---------- Hintergrund ---------- */}
       <Layer w={w} h={h}>
         {/* Fliesenspiegel */}
@@ -138,25 +125,6 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         <Path d="M33 48 L33 64 M29 64 Q29 78 33 80 Q37 78 37 64 Z M31 66 L31 76 M35 66 L35 76" {...line} />
         <Path d="M46 48 L46 66 M42 66 L50 66 L50 76 Q46 79 42 76 Z" {...line} fill={C.pink} />
 
-        {/* Körper der Köchin: Bluse, Schürze */}
-        <Path d="M104 56 L104 62 M112 56 L112 62" {...line} />
-        <Path d="M92 72 Q96 62 108 61 Q120 62 124 72 L126 112 L90 112 Z" fill={CREAM} />
-        <Path d="M92 72 Q96 62 108 61 Q120 62 124 72 L126 112 M92 72 L90 112" {...line} />
-        <Path d="M98 76 Q108 72 118 76 L121 112 L95 112 Z" fill={C.pink} />
-        <Path d="M98 76 Q108 72 118 76 L121 112 M98 76 L95 112" {...line} />
-        <Path d="M98 76 L102 63 M118 76 L114 63" {...thin} />
-        <Path d="M101 92 L115 92 L114 102 L102 102 Z" {...thin} fill="#F6C6B9" />
-        <Path d="M104 66 Q108 70 112 66" {...thin} />
-        {/* Locken, die über die Schultern fallen */}
-        {Curl(94, 64, 4)}
-        {Curl(122, 64, 4)}
-        {Curl(92, 71, 3.6)}
-        {Curl(124, 71, 3.6)}
-        {/* linker Arm hält die Möhre: Ärmel, Arm */}
-        <Path d="M94 70 Q86 78 84 88 Q82 94 78 98" {...line} strokeWidth={4.6} />
-        <Path d="M94 70 Q86 78 84 88 Q82 94 78 98" stroke={SKIN} strokeWidth={2.6} fill="none" strokeLinecap="round" />
-        <Path d="M90 74 Q94 70 97 75 L92 82 Q88 80 90 74 Z" {...line} fill={CREAM} />
-
         {/* Herd mit Topf */}
         <Rect x="170" y="108" width="60" height="4" fill={C.ink} />
         <Ellipse cx="200" cy="108" rx="30" ry="3" fill={C.pink} />
@@ -176,6 +144,38 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         <Circle cx="190" cy="124" r="3" {...thin} />
         <Path d="M160 132 L196 132 L196 148 L160 148 Z M164 136 L192 136" {...thin} />
 
+      </Layer>
+
+      {/* Lockenmähne hinten (bewegt sich mit dem Kopf) */}
+      <Animated.View style={[full, headTf]} pointerEvents="none">
+        <Layer w={w} h={h}>
+          <Path
+            d="M92 38 Q84 30 90 22 Q92 12 104 13 Q112 7 121 13 Q132 15 130 26 Q137 34 131 44 Q137 54 130 62 Q132 72 122 74 Q114 78 108 72 Q100 78 93 74 Q83 72 86 62 Q78 52 86 44 Q82 40 92 38 Z"
+            fill={HAIR}
+          />
+          <Path d="M90 28 q-4 6 0 12 q-5 6 -1 12 q-4 6 1 12 M129 28 q4 6 0 12 q5 6 1 12 q4 6 -1 12" stroke={HAIR_DARK} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+          <Path d="M95 66 q-2 4 1 8 M123 66 q2 4 -1 8 M100 70 q0 3 2 5 M117 70 q0 3 -2 5" stroke={HAIR_DARK} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+          <Path d="M86 46 q3 4 0 8 q-3 4 0 8 M133 44 q-3 4 0 8 q3 4 0 8 M96 18 q4 -4 9 -3 M113 13 q6 0 9 5 M124 20 q5 3 5 9" stroke={HAIR_DARK} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+        </Layer>
+      </Animated.View>
+
+      {/* Körper: weißes Shirt, Kette mit Schmetterling, linker Arm mit Ringelärmel */}
+      <Layer w={w} h={h}>
+        <Path d="M104 58 L112 58 L112 66 L104 66 Z" fill={SKIN} />
+        <Path d="M90 76 Q90 66 100 64 L116 64 Q126 66 126 76 L127 112 L89 112 Z" fill={SHIRT} />
+        <Path d="M101 64 Q108 69 115 64" stroke="#E2DDD2" strokeWidth={1.2} fill="none" />
+        <Path d="M103 64.5 Q108 68 113 64.5" stroke={STRIPE} strokeWidth={0.9} fill="none" />
+        <Path d="M108 74 l-2.4 -1.6 q-1.2 1.4 0.4 3 z M108 74 l2.4 -1.6 q1.2 1.4 -0.4 3 z" fill="#D9823B" />
+        <Path d="M108 72.6 L108 75.6" stroke={STRIPE} strokeWidth={0.6} />
+        <Path d="M98 96 Q108 99 118 96" stroke="#E2DDD2" strokeWidth={1} fill="none" />
+        {/* linker Arm: Oberarm weiß, Unterarm mit Ringeln, Hand */}
+        <Path d="M93 70 Q86 78 85 88" stroke={SHIRT} strokeWidth={7} fill="none" strokeLinecap="round" />
+        <Path d="M85 88 Q83 93 80 96" stroke={SHIRT} strokeWidth={6.4} fill="none" strokeLinecap="round" />
+        <Path d="M85.6 85 Q83.6 92 80.4 95.6" stroke={STRIPE} strokeWidth={6.4} strokeDasharray="1.6 1.6" fill="none" />
+      </Layer>
+
+      {/* Vordergrund: Brett, Möhre, Schüssel */}
+      <Layer w={w} h={h}>
         {/* Schüssel mit Tomaten links */}
         <Ellipse cx="36" cy="112" rx="18" ry="2" fill={C.pink} />
         <Circle cx="30" cy="98" r="5.5" fill={C.red} />
@@ -197,10 +197,10 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         <Path d="M68 98 Q68 94 74 95 L114 99 Q118 100 114 102 L74 103 Q68 102 68 98 Z" {...line} fill={CARROT} />
         <Path d="M68 98 L60 92 M68 98 L59 100 M68 98 L61 96" stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
         <Path d="M82 97 L82 103 M94 98 L94 103 M105 99 L105 102" {...thin} />
-        {/* linke Hand über der Möhre */}
-        <Circle cx="78" cy="98" r="3.4" fill={SKIN} />
-        <Circle cx="78" cy="98" r="3.4" {...line} />
+        {/* linke Hand hält die Möhre */}
+        <Ellipse cx="78" cy="98" rx="3.2" ry="2.8" fill={SKIN} />
       </Layer>
+
 
       {/* Dampf und Herzchen aus dem Topf */}
       <Animated.View style={[full, { opacity: steamO, transform: [{ translateY: steamY }] }]} pointerEvents="none">
@@ -218,8 +218,8 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
           <Path d="M207 70 C200 64 201 58 205 58 Q207 58 207 61 Q207 58 209 58 C213 58 214 64 207 70 Z" fill={C.red} />
         </Layer>
       </Animated.View>
-      {/* klappernder Deckel */}
-      <Animated.View style={[full, { transform: [{ translateY: lid }] }]} pointerEvents="none">
+      {/* Deckel */}
+      <Animated.View style={full} pointerEvents="none">
         <Layer w={w} h={h}>
           <Path d="M172 82 Q200 72 228 82 Z" {...line} fill={C.red} />
           <Path d="M184 80 Q200 75 216 80" stroke={CREAM} strokeWidth={1} fill="none" opacity={0.7} />
@@ -242,67 +242,35 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         </Animated.View>
       ))}
 
-      {/* Kopf mit Lockenmähne und silbernen Ohrringen, wiegt sich leicht */}
-      <Animated.View style={[full, { transformOrigin: `${108 * k}px ${58 * k}px`, transform: [{ rotate: headRot }] }]} pointerEvents="none">
-        {/* Locken am Hinterkopf schwingen gegenläufig mit */}
-        <Animated.View style={[full, { transformOrigin: `${108 * k}px ${36 * k}px`, transform: [{ rotate: curlSwing }] }]}>
-          <Layer w={w} h={h}>
-            {Curl(95, 50, 4.4)}
-            {Curl(121, 50, 4.4)}
-            {Curl(94, 57, 4)}
-            {Curl(122, 57, 4)}
-          </Layer>
-        </Animated.View>
+
+      {/* Kopf ohne Gesicht, mit Lockenmähne vorn und silbernen Ohrringen */}
+      <Animated.View style={[full, headTf]} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Path d="M94 44 Q92 26 108 24 Q124 26 122 44 Q120 54 108 54 Q96 54 94 44 Z" fill={HAIR} />
-          <Ellipse cx="108" cy="44" rx="11" ry="12" fill={SKIN} />
-          <Ellipse cx="108" cy="44" rx="11" ry="12" {...line} />
-          {(
-            [
-              [96, 36, 4.6],
-              [101, 31, 5],
-              [108, 29, 5.2],
-              [115, 31, 5],
-              [120, 36, 4.6],
-              [94.5, 42, 3.2],
-              [121.5, 42, 3.2],
-              [104, 32.5, 3.4],
-              [112, 32.5, 3.4],
-            ] as const
-          ).map(([x, y, r]) => Curl(x, y, r))}
-          {/* Nase, Mund, Wangen, Ohrringe */}
-          <Path d="M108 46 q-1.2 2 0.6 2.4" {...thin} />
-          <Path d="M104.5 51 Q108 54 111.5 51" stroke={C.red} strokeWidth={1.4} fill="none" strokeLinecap="round" />
-          <Circle cx="101" cy="49" r="2.3" fill={C.pink} />
-          <Circle cx="115" cy="49" r="2.3" fill={C.pink} />
-          <Circle cx="97.5" cy="50.5" r="1.4" fill="#C9CDD3" />
-          <Circle cx="97.5" cy="50.5" r="1.4" {...thin} strokeWidth={0.7} />
-          <Circle cx="97.1" cy="50.1" r="0.4" fill="#FFFFFF" />
-          <Circle cx="118.5" cy="50.5" r="1.4" fill="#C9CDD3" />
-          <Circle cx="118.5" cy="50.5" r="1.4" {...thin} strokeWidth={0.7} />
-          <Circle cx="118.1" cy="50.1" r="0.4" fill="#FFFFFF" />
+          <Ellipse cx="108" cy="45" rx="10" ry="12.5" fill={SKIN} />
+          <Path d="M101 55 Q108 60 115 55" stroke="#A3754F" strokeWidth={1} fill="none" opacity={0.6} />
+          <Circle cx="98.6" cy="51" r="1.4" fill="#C9CDD3" />
+          <Circle cx="98.2" cy="50.6" r="0.45" fill="#FFFFFF" />
+          <Circle cx="117.4" cy="51" r="1.4" fill="#C9CDD3" />
+          <Circle cx="117" cy="50.6" r="0.45" fill="#FFFFFF" />
+          {/* Locken vorn: fallen seitlich über Stirn und Wangen */}
+          <Path d="M96 46 Q92 34 100 27 Q108 21 118 26 Q124 30 123 38 Q118 31 110 31 Q104 32 101 37 Q98 41 99 48 Q97 50 96 46 Z" fill={HAIR} />
+          <Path d="M100 29 q4 -3 9 -2 M103 33 q5 -4 12 -1 M118 29 q3 3 3 7 M97 36 q-1 5 1 9" stroke={HAIR_DARK} strokeWidth={1.2} fill="none" strokeLinecap="round" />
+          <Path d="M98 47 Q95 54 97 60 Q94 56 94 50 Z M119 46 Q122 53 120 60 Q123 55 123 49 Z" fill={HAIR} />
+          <Path d="M112 31 Q120 31 121 40 Q122 46 118 50 Q119 42 115 37 Q113 34 109 33 Z" fill={HAIR} />
+          <Path d="M114 33 q5 3 5 10 M111 32 q-6 0 -9 5" stroke={HAIR_DARK} strokeWidth={1} fill="none" strokeLinecap="round" />
         </Layer>
-        {/* Augen mit Wimpern, blinzeln ab und zu */}
-        <Animated.View style={[full, { transformOrigin: `${108 * k}px ${44.5 * k}px`, transform: [{ scaleY: blink }] }]}>
-          <Layer w={w} h={h}>
-            <Ellipse cx="103.6" cy="44.5" rx="1.4" ry="1.8" fill={C.ink} />
-            <Ellipse cx="112.4" cy="44.5" rx="1.4" ry="1.8" fill={C.ink} />
-            <Path d="M101.6 43 l-1.4 -1 M102.4 42.4 l-0.8 -1.4 M114.4 43 l1.4 -1 M113.6 42.4 l0.8 -1.4" {...thin} strokeWidth={0.9} />
-          </Layer>
-        </Animated.View>
       </Animated.View>
 
-      {/* rechter Arm mit Messer: hackt auf und ab */}
+      {/* rechter Arm mit Messer: schneidet ruhig */}
       <Animated.View style={[full, { transformOrigin: `${120 * k}px ${68 * k}px`, transform: [{ rotate: armRot }] }]} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Path d="M120 70 Q126 78 126 86 Q127 92 129 96" {...line} strokeWidth={4.6} />
-          <Path d="M120 70 Q126 78 126 86 Q127 92 129 96" stroke={SKIN} strokeWidth={2.6} fill="none" strokeLinecap="round" />
-          <Path d="M117 74 Q120 68 125 72 L126 80 Q120 81 117 74 Z" {...line} fill={CREAM} />
+          <Path d="M122 70 Q127 78 126.5 86" stroke={SHIRT} strokeWidth={7} fill="none" strokeLinecap="round" />
+          <Path d="M126.5 86 Q127 91 128.6 94.6" stroke={SHIRT} strokeWidth={6.4} fill="none" strokeLinecap="round" />
+          <Path d="M126.4 85 Q127.2 91 128.8 95" stroke={STRIPE} strokeWidth={6.4} strokeDasharray="1.6 1.6" fill="none" />
           <Path d="M127 96 L136 96" {...line} strokeWidth={3.6} stroke={C.red} />
           <Path d="M135 93.5 L153 93.5 Q154 103 147 103 L135 103 Z" {...line} fill="#F4F4F2" strokeWidth={1.3} />
           <Path d="M139 96 L150 96" stroke="#C8C8C4" strokeWidth={0.8} />
-          <Circle cx="129" cy="96" r="3.4" fill={SKIN} />
-          <Circle cx="129" cy="96" r="3.4" {...line} />
+          <Ellipse cx="129" cy="96.5" rx="3.2" ry="2.8" fill={SKIN} />
         </Layer>
       </Animated.View>
     </View>
