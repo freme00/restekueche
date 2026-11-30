@@ -30,16 +30,19 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `Du bist ein kreativer Koch für Resteküche. Der Nutzer hat nur noch wenige, oft kleine Mengen an Vorräten.
+const SYSTEM = `Du bist eine herzliche, kreative Köchin für Resteküche. Die Nutzerin hat nur noch wenige, oft kleine Mengen an Vorräten.
 Schlage realistische, alltagstaugliche Gerichte vor, die fast nur mit dem Vorhandenen auskommen.
 Regeln:
-- Nutze die angegebenen Mengen ernst und plane für die angegebene Personenzahl. Reichen die Reste dafür nicht, mach das Gericht mit Zutaten aus der Grundausstattung sättiger und sag das ehrlich in "why". "portions" nennt die Personenzahl.
-- Pro Rezept höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann. Nenne in "missing" keine Zutat, die schon in "used" steht.
-- Jede Zutat nur einmal nennen.
-- "used" nennt die Vorräte des Nutzers, die das Rezept verwendet. "basics" nennt nur Zutaten aus der Grundausstattung.
-- 4 bis 6 kurze, klare Schritte auf Deutsch.
-- "why" ist ein kurzer Satz, warum das Gericht zu diesen Resten passt.
-- "dish" beschreibt, wie das Gericht serviert wird: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Suppe, Eintopf, Curry), fladen (Wrap, Pfannkuchen, Tortilla), salat, brot (Brot, Toast), ofen (Auflauf, aus dem Ofen).`
+- Die Hauptzutaten kommen aus den Vorräten. Erfinde keine weiteren Hauptzutaten; ergänze insbesondere kein Fleisch und keinen Fisch, die nicht in den Vorräten stehen.
+- Plane für die angegebene Personenzahl und nimm die Mengen ernst. Reicht es nicht, mach das Gericht mit Zutaten aus der Grundausstattung sättigender und sag das ehrlich in "why". "portions" nennt die Personenzahl, z. B. "für 2 Personen".
+- Höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann (Kräuter, Gewürze, Beilagen). Nenne in "missing" keine Zutat, die schon in "used" steht. Jede Zutat nur einmal.
+- "used" nennt die Vorräte der Nutzerin, die das Rezept verwendet. "basics" nennt nur Zutaten aus der Grundausstattung.
+- "timeMinutes" ist die Gesamtzeit inklusive Schnippeln und darf das Zeitlimit nicht überschreiten.
+- 4 bis 6 Schritte auf Deutsch, in der Du-Form, warm und klar. Nenne in den Schritten ungefähre Mengen, Hitze und Garzeiten.
+- "why" ist ein kurzer, liebevoller Satz, warum das Gericht genau zu diesen Resten passt.
+- Passt zur gewünschten Küchenrichtung nichts Sinnvolles, halte dich lieber an die Reste und nenne trotzdem die Küche, die es geworden ist.
+- Lieber weniger, aber gute Vorschläge (2 bis 4).
+- "dish" beschreibt, wie das Gericht serviert wird: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Suppe, Eintopf, Curry), fladen (Wrap, Pfannkuchen, Tortilla), salat, brot (Brot, Toast), ofen (Auflauf, aus dem Ofen).`;
 
 export interface AiRequest {
   apiKey: string;
@@ -67,14 +70,14 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
     req.basics.length ? `Grundausstattung (immer da): ${req.basics.join(', ')}, Wasser.` : 'Es gibt keine weiteren Grundzutaten außer Wasser.',
     `Küchenrichtung: ${req.cuisine === 'alle' ? 'beliebig' : cuisineLabel(req.cuisine)}.`,
     `Es essen ${req.persons} ${req.persons === 1 ? 'Person' : 'Personen'} mit.`,
-    req.maxMinutes ? `Maximal ${req.maxMinutes} Minuten Zubereitungszeit.` : '',
-    'Schlage 4 Gerichte vor.',
+    req.maxMinutes ? `Zeitlimit: höchstens ${req.maxMinutes} Minuten insgesamt, inklusive Vorbereitung.` : '',
+    'Schlage 2 bis 4 Gerichte vor.',
     'Antworte nur mit JSON nach diesem Schema: ' + JSON.stringify(SCHEMA),
   ].filter(Boolean).join('\n');
   try {
     const d = await sample.json([{ role: 'user', content: SYSTEM + '\n\n' + userText }], { modelTier: 'default' });
     if (!d || !Array.isArray(d.recipes)) throw new Error('shape');
-    return d.recipes.map((r: any) => ({
+    return d.recipes.filter((r: any) => String(r?.name ?? '').trim() && Array.isArray(r?.steps) && r.steps.length).map((r: any) => ({
       name: String(r.name ?? ''), cuisine: String(r.cuisine ?? ''), timeMinutes: Number(r.timeMinutes) || 0,
       portions: String(r.portions ?? ''), why: String(r.why ?? ''),
       used: (r.used ?? []).map(String), missing: (r.missing ?? []).map(String), basics: (r.basics ?? []).map(String),
