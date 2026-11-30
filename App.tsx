@@ -385,7 +385,7 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
     <View style={s.basics}>
       <Pressable onPress={() => setEditing((e) => !e)} style={s.basicsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }}>
         <View style={{ flex: 1 }}>
-          <Text style={s.basicsTitle}>DIE EISERNE RESERVE</Text>
+          <Text style={s.basicsTitle}>MEIN SCHATZKÄSTCHEN</Text>
           {!editing && (
             <Text style={s.basicsList} numberOfLines={2}>
               {items.length ? items.join(', ') : 'Nichts, nur Wasser'}
