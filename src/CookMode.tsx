@@ -196,7 +196,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
       {/* Kopf: Titel, Fortschritt, Schließen */}
       <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         <View style={{ transform: [{ rotate: '-10deg' }] }}>
-          <Seal size={wide ? 72 : 56} />
+          <Seal size={wide ? 96 : 68} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.kicker}>KOCHMODUS</Text>
@@ -342,7 +342,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   <Text style={s.done}>Guten Appetit!</Text>
                   <Text style={s.sub}>Hmm, das duftet schon. Lass es dir schmecken!</Text>
                   <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
-                    <Seal size={Math.round((wide ? 150 : 116) * fit)} />
+                    <Seal size={Math.round((wide ? 190 : 140) * fit)} />
                   </View>
                 </>
               )}
