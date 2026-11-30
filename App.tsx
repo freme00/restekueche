@@ -27,10 +27,13 @@ import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
 import { C, F, HAIRLINE } from './src/theme';
 
 const TIMES = [
-  { v: 0, l: 'egal' },
-  { v: 20, l: '≤ 20 Min' },
-  { v: 40, l: '≤ 40 Min' },
+  { v: 20, l: 'Schnell', d: 'bis 20 Minuten' },
+  { v: 40, l: 'Mittel', d: 'bis 40 Minuten' },
+  { v: 0, l: 'Lang', d: 'darf auch länger dauern' },
 ];
+
+const STEPS = ['Zutaten', 'Küche', 'Zeit'];
+type Step = 0 | 1 | 2 | 3; // 3 = Ergebnisse
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -52,6 +55,7 @@ export default function App() {
 }
 
 function Main() {
+  const [step, setStep] = useState<Step>(0);
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [cuisine, setCuisine] = useState<CuisineKey>('alle');
@@ -83,6 +87,11 @@ function Main() {
     if (loaded) saveState({ pantry, cuisine, maxMinutes, basicsAvailable });
   }, [loaded, pantry, cuisine, maxMinutes, basicsAvailable]);
 
+  function go(next: Step) {
+    setStep(next);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
+  }
+
   function addItems() {
     const parts = input.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     setInput('');
@@ -106,135 +115,208 @@ function Main() {
     ]);
   }
 
-  function showResults(list: Suggestion[], text: string) {
-    setResults(list);
-    setNote(text);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
-  }
-
-  async function findRecipes() {
-    if (!pantry.length) return showResults([], 'Trag zuerst ein paar Zutaten ein.');
-    const opts = { cuisine, maxMinutes, basicsAvailable };
+  async function findRecipes(minutes: number) {
+    setMaxMinutes(minutes);
+    go(3);
+    const opts = { cuisine, maxMinutes: minutes, basicsAvailable };
     if (!apiKey) {
-      return showResults(
-        matchLocal(pantry, opts),
-        'Aus der eingebauten Sammlung. Hinterlege in den Einstellungen einen API-Schlüssel für KI-Rezepte.',
-      );
+      setResults(matchLocal(pantry, opts));
+      setNote('Aus der eingebauten Sammlung. Hinterlege in den Einstellungen einen API-Schlüssel für KI-Rezepte.');
+      return;
     }
     setBusy(true);
     setResults(null);
+    setNote('');
     try {
-      const r = await suggestWithClaude({ apiKey, pantry, ...opts });
-      showResults(r, `KI-Vorschläge für ${pantry.length} Zutaten.`);
+      setResults(await suggestWithClaude({ apiKey, pantry, ...opts }));
+      setNote(`KI-Vorschläge für ${pantry.length} Zutaten.`);
     } catch (e) {
       const msg = e instanceof AiError ? e.message : 'Unbekannter Fehler.';
-      showResults(matchLocal(pantry, opts), `${msg} Deshalb Vorschläge aus der eingebauten Sammlung.`);
+      setResults(matchLocal(pantry, opts));
+      setNote(`${msg} Deshalb Vorschläge aus der eingebauten Sammlung.`);
     } finally {
       setBusy(false);
     }
   }
 
+  const cuisineName = CUISINES.find((c) => c.key === cuisine)?.label ?? '';
+  const timeName = TIMES.find((t) => t.v === maxMinutes)?.l ?? '';
+
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={s.safe} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+        <View style={s.headerWrap}>
           <View style={s.tocBar}>
-            <Text style={s.tocLabel}>Resteküche</Text>
+            <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn}>
+              <Text style={s.tocLabel}>Resteküche</Text>
+            </Pressable>
             <View style={s.tocDivider} />
             <Pressable onPress={() => setSettingsOpen(true)} style={s.tocBtn} accessibilityLabel="Einstellungen" hitSlop={8}>
               <Text style={s.tocLabel}>Einstellungen</Text>
             </Pressable>
           </View>
-          <View style={s.heroArt}>
-            <HeroIllustration width={340} height={140} />
+          <View style={s.steps}>
+            {STEPS.map((label, i) => {
+              const reachable = i === 0 || pantry.length > 0;
+              const active = step === i;
+              return (
+                <Pressable
+                  key={label}
+                  style={s.stepBtn}
+                  disabled={!reachable || busy}
+                  onPress={() => go(i as Step)}
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[s.stepRoman, active && s.stepActive, !reachable && { opacity: 0.35 }]}>{['I', 'II', 'III'][i]}</Text>
+                  <Text style={[s.stepLabel, active && s.stepActive, !reachable && { opacity: 0.35 }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-          <View style={s.hero}>
-            <Text style={s.h1}>{'WAS NOCH\nDA IST'}</Text>
-            <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
-          </View>
-          <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
+        </View>
 
-          <Section n="I" title="Deine Vorräte" />
-          <View style={s.addRow}>
-            <TextInput
-              style={[s.input, { flex: 1 }]}
-              value={input}
-              onChangeText={setInput}
-              onSubmitEditing={addItems}
-              placeholder="z. B. 2 Eier, halbe Zucchini, Reis"
-              placeholderTextColor={C.mut}
-              returnKeyType="done"
-              submitBehavior="submit"
-            />
-            <Pressable style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen">
-              <Text style={s.addBtnText}>+</Text>
-            </Pressable>
-          </View>
-          <View style={s.chips}>
-            {pantry.length === 0 && <Text style={s.empty}>Noch nichts eingetragen.</Text>}
-            {pantry.map((x, i) => (
-              <Pressable
-                key={x + i}
-                style={s.chip}
-                onPress={() => setPantry((p) => p.filter((_, j) => j !== i))}
-                accessibilityLabel={`${x} entfernen`}
-              >
-                <Text style={s.chipText} numberOfLines={1}>
-                  {x}
-                </Text>
-                <Text style={s.chipX}>×</Text>
-              </Pressable>
-            ))}
-          </View>
-          {pantry.length > 0 && (
-            <Pressable onPress={clearAll} style={s.linkBtn} hitSlop={8}>
-              <Text style={s.link}>Alle entfernen</Text>
-            </Pressable>
+        <ScrollView ref={scrollRef} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+          {step === 0 && (
+            <>
+              <View style={s.heroArt}>
+                <HeroIllustration width={340} height={140} />
+              </View>
+              <View style={s.hero}>
+                <Text style={s.h1}>{'WAS NOCH\nDA IST'}</Text>
+                <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
+              </View>
+              <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
+
+              <Section n="I" title="Deine Vorräte" />
+              <View style={s.addRow}>
+                <TextInput
+                  style={[s.input, { flex: 1 }]}
+                  value={input}
+                  onChangeText={setInput}
+                  onSubmitEditing={addItems}
+                  placeholder="z. B. 2 Eier, halbe Zucchini, Reis"
+                  placeholderTextColor={C.mut}
+                  returnKeyType="done"
+                  submitBehavior="submit"
+                />
+                <Pressable style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen">
+                  <Text style={s.addBtnText}>+</Text>
+                </Pressable>
+              </View>
+              <View style={s.chips}>
+                {pantry.length === 0 && <Text style={s.empty}>Noch nichts eingetragen.</Text>}
+                {pantry.map((x, i) => (
+                  <Pressable key={x + i} style={s.chip} onPress={() => setPantry((p) => p.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`}>
+                    <Text style={s.chipText} numberOfLines={1}>
+                      {x}
+                    </Text>
+                    <Text style={s.chipX}>×</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {pantry.length > 0 && (
+                <Pressable onPress={clearAll} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8}>
+                  <Text style={s.link}>Alle entfernen</Text>
+                </Pressable>
+              )}
+              <View style={s.switchRow}>
+                <Text style={s.switchText}>{BASICS.join(', ')} sind da</Text>
+                <Switch value={basicsAvailable} onValueChange={setBasicsAvailable} trackColor={{ true: C.red, false: '#D9CFB6' }} />
+              </View>
+            </>
           )}
 
-          <Section n="II" title="Richtung" />
-          <View style={s.chips}>
-            {CUISINES.map((c) => (
-              <Pressable key={c.key} onPress={() => setCuisine(c.key)} style={[s.opt, cuisine === c.key && s.optOn]}>
-                <Text style={[s.optText, cuisine === c.key && s.optTextOn]}>{c.label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {step === 1 && (
+            <>
+              <Section n="II" title="In welche Richtung?" big />
+              <Text style={s.note}>Tipp auf eine Küche, dann geht es weiter.</Text>
+              <View style={s.list}>
+                {CUISINES.map((c) => (
+                  <Pressable
+                    key={c.key}
+                    onPress={() => {
+                      setCuisine(c.key);
+                      go(2);
+                    }}
+                    style={s.listRow}
+                  >
+                    <Text style={[s.listTitle, cuisine === c.key && { color: C.red }]}>{c.label.toUpperCase()}</Text>
+                    <Text style={s.listArrow}>{cuisine === c.key ? '●' : '→'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
 
-          <Section n="III" title="Zeit" />
-          <View style={s.chips}>
-            {TIMES.map((t) => (
-              <Pressable key={t.v} onPress={() => setMaxMinutes(t.v)} style={[s.opt, maxMinutes === t.v && s.optOn]}>
-                <Text style={[s.optText, maxMinutes === t.v && s.optTextOn]}>{t.l}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {step === 2 && (
+            <>
+              <Section n="III" title="Wie viel Zeit hast du?" big />
+              <Text style={s.note}>
+                {pantry.length} Zutaten · {cuisineName}
+              </Text>
+              <View style={s.list}>
+                {TIMES.map((t) => (
+                  <Pressable key={t.l} onPress={() => findRecipes(t.v)} style={s.listRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.listTitle, maxMinutes === t.v && { color: C.red }]}>{t.l.toUpperCase()}</Text>
+                      <Text style={s.listSub}>{t.d}</Text>
+                    </View>
+                    <Text style={s.listArrow}>→</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
 
-          <View style={s.switchRow}>
-            <Text style={s.switchText}>{BASICS.join(', ')} sind da</Text>
-            <Switch value={basicsAvailable} onValueChange={setBasicsAvailable} trackColor={{ true: C.red, false: '#D9CFB6' }} />
-          </View>
-
-          <Pressable style={[s.primary, busy && { opacity: 0.7 }]} onPress={findRecipes} disabled={busy}>
-            {busy ? <ActivityIndicator color={C.bg} /> : <Text style={s.primaryText}>Rezepte finden</Text>}
-          </Pressable>
-          <Text style={s.src}>{busy ? 'Claude denkt nach …' : apiKey ? 'Rezepte von Claude' : 'Eingebaute Sammlung (kein API-Schlüssel)'}</Text>
-
-          {results && (
-            <View style={{ marginTop: 32 }}>
+          {step === 3 && (
+            <>
               <Section n="IV" title="Heute auf dem Tisch" big />
-              {!!note && <Text style={s.note}>{note}</Text>}
-              {results.length === 0 && <PlateIllustration />}
-              {results.length === 0 && pantry.length > 0 && (
-                <Text style={s.empty}>Mit diesen Zutaten und Filtern passt nichts. Versuch eine andere Richtung oder trag mehr ein.</Text>
+              <View style={s.metaBar}>
+                <Text style={s.metaCell}>{pantry.length} Zutaten</Text>
+                <View style={s.tocDivider} />
+                <Text style={s.metaCell}>{cuisineName}</Text>
+                <View style={s.tocDivider} />
+                <Text style={s.metaCell}>{timeName}</Text>
+              </View>
+              {busy && (
+                <View style={{ alignItems: 'center', marginTop: 28, gap: 12 }}>
+                  <PlateIllustration />
+                  <ActivityIndicator color={C.red} />
+                  <Text style={s.src}>Claude denkt nach …</Text>
+                </View>
               )}
-              {results.map((r, i) => (
-                <RecipeCard key={r.name + i} r={r} n={i + 1} />
-              ))}
-            </View>
+              {!busy && !!note && <Text style={[s.note, { marginTop: 12 }]}>{note}</Text>}
+              {!busy && results?.length === 0 && (
+                <View style={{ alignItems: 'center', marginTop: 16, gap: 10 }}>
+                  <PlateIllustration />
+                  <Text style={s.empty}>Mit diesen Zutaten passt nichts. Versuch eine andere Küche oder trag mehr ein.</Text>
+                </View>
+              )}
+              {!busy && results?.map((r, i) => <RecipeCard key={r.name + i} r={r} n={i + 1} />)}
+            </>
           )}
         </ScrollView>
+
+        <View style={s.footer}>
+          {step > 0 ? (
+            <Pressable onPress={() => go((step === 3 ? 2 : step - 1) as Step)} style={s.backBtn} hitSlop={8} disabled={busy}>
+              <Text style={s.link}>Zurück</Text>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          {step === 0 && (
+            <Pressable style={[s.nextBtn, !pantry.length && { opacity: 0.4 }]} disabled={!pantry.length} onPress={() => go(1)}>
+              <Text style={s.primaryText}>Weiter</Text>
+            </Pressable>
+          )}
+          {step === 3 && !busy && (
+            <Pressable style={s.nextBtn} onPress={() => go(0)}>
+              <Text style={s.primaryText}>Neu starten</Text>
+            </Pressable>
+          )}
+        </View>
       </KeyboardAvoidingView>
 
       <Settings
@@ -358,12 +440,36 @@ function Settings(props: { visible: boolean; apiKey: string; onClose: () => void
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  page: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 64, backgroundColor: C.bg, flexGrow: 1 },
+  page: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 32, backgroundColor: C.bg, flexGrow: 1 },
+  headerWrap: { paddingHorizontal: 22, paddingTop: 6, backgroundColor: C.bg },
+  steps: { flexDirection: 'row', borderBottomWidth: HAIRLINE, borderColor: C.line },
+  stepBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 48 },
+  stepRoman: { fontFamily: F.display, fontSize: 18, color: C.ink },
+  stepLabel: { fontFamily: F.body, fontSize: 13, color: C.ink },
+  stepActive: { color: C.red },
+  list: { marginTop: 8, borderTopWidth: HAIRLINE, borderColor: C.line },
+  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
+  listTitle: { fontFamily: F.display, fontSize: 32, lineHeight: 36, color: C.ink, paddingTop: 4 },
+  listSub: { fontFamily: F.italic, fontSize: 14, color: C.mut },
+  listArrow: { fontFamily: F.body, fontSize: 20, color: C.red, paddingLeft: 12 },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderTopWidth: HAIRLINE,
+    borderColor: C.line,
+    backgroundColor: C.bg,
+    minHeight: 72,
+  },
+  backBtn: { minHeight: 44, justifyContent: 'center' },
+  nextBtn: { backgroundColor: C.red, borderRadius: 2, minHeight: 52, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
   modal: { flex: 1, padding: 22, paddingTop: 32, backgroundColor: C.bg },
   tocBar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 44 },
   tocLabel: { fontFamily: F.body, fontSize: 14, color: C.ink, paddingHorizontal: 4 },
   tocDivider: { width: HAIRLINE, alignSelf: 'stretch', backgroundColor: C.line, marginHorizontal: 12 },
-  tocBtn: { minHeight: 44, justifyContent: 'center', flex: 1 },
+  tocBtn: { minHeight: 44, justifyContent: 'center' },
   heroArt: { alignItems: 'center', marginTop: 18, marginHorizontal: -10 },
   hero: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 14, gap: 12 },
   h1: { fontFamily: F.display, fontSize: 64, lineHeight: 60, color: C.red, letterSpacing: -0.5, paddingTop: 6, flexShrink: 1 },
