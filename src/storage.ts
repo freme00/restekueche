@@ -1,0 +1,44 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { CuisineKey } from './recipes';
+
+// Alles bleibt lokal auf dem Gerät.
+const STATE_KEY = 'restekueche.state.v1';
+const API_KEY = 'restekueche.anthropicKey';
+
+export interface SavedState {
+  pantry: string[];
+  cuisine: CuisineKey;
+  maxMinutes: number;
+  basicsAvailable: boolean;
+}
+
+export async function loadState(): Promise<SavedState | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STATE_KEY);
+    return raw ? (JSON.parse(raw) as SavedState) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveState(state: SavedState): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STATE_KEY, JSON.stringify(state));
+  } catch {
+    // Speichern ist Komfort; die App funktioniert auch ohne.
+  }
+}
+
+export async function loadApiKey(): Promise<string> {
+  try {
+    return (await SecureStore.getItemAsync(API_KEY)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export async function saveApiKey(key: string): Promise<void> {
+  if (key) await SecureStore.setItemAsync(API_KEY, key);
+  else await SecureStore.deleteItemAsync(API_KEY);
+}
