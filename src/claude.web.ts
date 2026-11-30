@@ -42,7 +42,7 @@ Regeln:
 - "why" ist ein kurzer, liebevoller Satz, warum das Gericht genau zu diesen Resten passt.
 - Passt zur gewünschten Küchenrichtung nichts Sinnvolles, halte dich lieber an die Reste und nenne trotzdem die Küche, die es geworden ist.
 - Lieber weniger, aber gute Vorschläge (2 bis 4).
-- "dish" beschreibt, wie das Gericht serviert wird: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Suppe, Eintopf, Curry), fladen (Wrap, Pfannkuchen, Tortilla), salat, brot (Brot, Toast), ofen (Auflauf, aus dem Ofen).`;
+- "dish" wählt die passendste Zeichnung: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Eintopf, Chili, Risotto), suppe, curry (Curry, Dal), fladen (Quesadilla, Tortilla, Taco), wrap, pfannkuchen (auch süß), salat, brot (Brot, Toast), pizza (auch Flammkuchen), ofen (Auflauf), fisch, haehnchen (Geflügel und Fleisch), kartoffel, dip (Dips, Aufstriche), fruehstueck (Porridge, Müsli).`;
 
 export interface AiRequest {
   apiKey: string;

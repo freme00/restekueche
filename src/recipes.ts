@@ -26,18 +26,34 @@ export const CUISINES: { key: CuisineKey; label: string }[] = [
 export const BASICS = ['Salz', 'Pfeffer', 'Öl', 'Zucker', 'Mehl'];
 
 /** Welche Zeichnung zu einem Gericht passt. */
-export type DishKind = 'pfanne' | 'nudeln' | 'schale' | 'topf' | 'fladen' | 'salat' | 'brot' | 'ofen';
-export const DISH_KINDS: DishKind[] = ['pfanne', 'nudeln', 'schale', 'topf', 'fladen', 'salat', 'brot', 'ofen'];
+export type DishKind =
+  | 'pfanne' | 'nudeln' | 'schale' | 'topf' | 'fladen' | 'salat' | 'brot' | 'ofen'
+  | 'pfannkuchen' | 'suppe' | 'curry' | 'fruehstueck' | 'fisch' | 'haehnchen' | 'wrap' | 'dip' | 'kartoffel' | 'pizza';
+export const DISH_KINDS: DishKind[] = [
+  'pfanne', 'nudeln', 'schale', 'topf', 'fladen', 'salat', 'brot', 'ofen',
+  'pfannkuchen', 'suppe', 'curry', 'fruehstueck', 'fisch', 'haehnchen', 'wrap', 'dip', 'kartoffel', 'pizza',
+];
 
+// Reihenfolge zählt: Das erste passende Wort gewinnt.
 const DISH_WORDS: [DishKind, RegExp][] = [
-  ['salat', /salat|bowl mit couscous|tabouleh|couscous/],
-  ['nudeln', /nudel|pasta|spaghetti|penne|fusilli|ramen|udon|lasagne|gnocchi|makkaroni|spätzle|tagliatelle|linguine/],
-  ['fladen', /quesadilla|tortilla|wrap|pfannkuchen|crêpe|crepe|pancake|fladen|taco|burrito|omelett|pizza/],
+  ['fruehstueck', /porridge|müsli|haferbrei|overnight|granola|joghurt-bowl|frühstück/],
+  ['pfannkuchen', /pfannkuchen|pancake|crêpe|crepe|eierkuchen|kaiserschmarrn|waffel|plinse/],
+  ['pizza', /pizza|flammkuchen|focaccia/],
+  ['dip', /tzatziki|hummus|dip|aufstrich|guacamole|raita|baba/],
+  ['fisch', /lachs|fisch|thunfisch|forelle|garnele|shrimp|kabeljau|sardine/],
+  ['haehnchen', /hähnchen|huhn|hühnchen|chicken|pute|schnitzel|frikadelle|bulette|steak/],
+  ['wrap', /wrap|burrito|dürüm|rolle|roll\b|frühlingsrolle/],
+  ['salat', /salat|tabouleh|couscous/],
+  ['nudeln', /nudel|pasta|spaghetti|penne|fusilli|ramen|udon|lasagne|gnocchi|makkaroni|spätzle|tagliatelle|linguine|bolognese/],
+  ['curry', /curry|dal|korma|masala|tikka/],
+  ['suppe', /suppe|brühe|minestrone|ramen-suppe|pho/],
+  ['fladen', /quesadilla|tortilla|fladen|taco/],
+  ['kartoffel', /kartoffel|rösti|pommes|bratkartoffel|stampf|püree|gnocchi/],
   ['brot', /brot|bruschetta|toast|sandwich|stulle|crostini/],
   ['ofen', /ofen|auflauf|gratin|überbacken|gebacken|blech|feta/],
-  ['topf', /suppe|eintopf|chili|dal|curry|eintopf|brühe|stew|gulasch|ragout|minestrone|porridge|risotto/],
+  ['topf', /eintopf|chili|stew|gulasch|ragout|risotto|topf/],
   ['schale', /reis|bowl|schale|bibimbap|congee/],
-  ['pfanne', /pfanne|frittata|shakshuka|rührei|spiegelei|bratkartoffel|gebraten|omelette|hash|röst/],
+  ['pfanne', /pfanne|frittata|shakshuka|rührei|spiegelei|gebraten|omelett|hash|röst/],
 ];
 
 /** Sucht anhand des Namens eine passende Zeichnung. Ein gültiger Hinweis (z. B. von der KI) hat Vorrang. */

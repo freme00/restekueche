@@ -86,7 +86,15 @@ test('eigene Grundausstattung zählt als vorhanden', () => {
 
 test('Zeichnung passt zum Gericht', () => {
   assert.equal(dishKind('Spaghetti mit Tomatensoße'), 'nudeln');
-  assert.equal(dishKind('Linsen-Dal'), 'topf');
+  assert.equal(dishKind('Linsen-Dal'), 'curry');
+  assert.equal(dishKind('Herzhafte Pfannkuchen'), 'pfannkuchen');
+  assert.equal(dishKind('Zitronen-Lachs mit Gemüse'), 'fisch');
+  assert.equal(dishKind('Hähnchen-Gemüse-Pfanne'), 'haehnchen');
+  assert.equal(dishKind('Bratkartoffeln mit Spiegelei'), 'kartoffel');
+  assert.equal(dishKind('Tzatziki mit Brot'), 'dip');
+  assert.equal(dishKind('Apfel-Porridge'), 'fruehstueck');
+  assert.equal(dishKind('Cremige Kürbissuppe'), 'suppe');
+  assert.equal(dishKind('Bohnen-Chili'), 'topf');
   assert.equal(dishKind('Gebratener Eierreis'), 'schale');
   assert.equal(dishKind('Quesadillas'), 'fladen');
   assert.equal(dishKind('Couscous-Salat'), 'salat');
