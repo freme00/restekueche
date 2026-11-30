@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { DishArt } from './DishArt';
 import { PlateIllustration } from './Illustration';
 import { EASE, Hov, ND, reduceMotion } from './motion';
 import type { Suggestion } from './recipes';
 import { C, F, HAIRLINE } from './theme';
+import { mentions, minutesIn, timerPurpose } from './cooktext';
+export { mentions, minutesIn, timerPurpose };
 
 /**
  * Kochmodus (liegt als Ebene über der Rezeptseite): ein Schritt pro Seite, groß und gut lesbar aus einem Meter Entfernung.
@@ -51,9 +54,10 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   }, [r]);
 
   // Küchenwecker: mehrere gleichzeitig, oben nebeneinander
-  type Wecker = { id: number; step: number; end: number; total: number };
+  type Wecker = { id: number; step: number; end: number; total: number; label: string };
   const [timers, setTimers] = useState<Wecker[]>([]);
   const [picker, setPicker] = useState(false);
+  const [pickName, setPickName] = useState('');
   const nextId = useRef(1);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -69,18 +73,23 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     }
   }, [r]);
   const leftOf = (t: Wecker) => Math.max(0, Math.ceil((t.end - now) / 1000));
-  const rung = useRef(new Set<number>());
+  // klingelt beim Ablaufen und noch zweimal nach, solange niemand abstellt
+  const rung = useRef(new Map<number, number>());
   useEffect(() => {
-    for (const t of timers)
-      if (leftOf(t) === 0 && !rung.current.has(t.id)) {
-        rung.current.add(t.id);
+    for (const t of timers) {
+      if (now < t.end) continue;
+      const due = Math.min(3, Math.floor((now - t.end) / 5000) + 1);
+      if ((rung.current.get(t.id) ?? 0) < due) {
+        rung.current.set(t.id, due);
         beep();
       }
+    }
   });
   const MAX_TIMERS = 4;
-  function addTimer(step: number, mins: number) {
-    setTimers((ts) => (ts.length >= MAX_TIMERS ? ts : [...ts, { id: nextId.current++, step, end: Date.now() + mins * 60000, total: mins }]));
+  function addTimer(step: number, mins: number, label: string) {
+    setTimers((ts) => (ts.length >= MAX_TIMERS ? ts : [...ts, { id: nextId.current++, step, end: Date.now() + mins * 60000, total: mins, label }]));
     setPicker(false);
+    setPickName('');
   }
   const removeTimer = (id: number) => setTimers((ts) => ts.filter((t) => t.id !== id));
 
@@ -131,6 +140,8 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   useEffect(() => {
     if (Platform.OS !== 'web' || !r) return;
     const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         goRef.current(pageRef.current + 1);
@@ -160,6 +171,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const inStep = ingredients.filter((it) => mentions(stepText, it.x));
   const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   const stepTimer = timers.find((t) => t.step === page);
+  const ringing = timers.find((t) => leftOf(t) === 0);
   const stepLeft = stepTimer ? leftOf(stepTimer) : 0;
 
   return (
@@ -187,23 +199,29 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
       </View>
       {(picker || timers.length > 0) && (
         <View style={[s.timerRow, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
-          {timers.map((t, i) => {
+          {timers.map((t) => {
             const sec = leftOf(t);
             const done = sec === 0;
             const frac = done ? 1 : 1 - sec / (t.total * 60);
-            const name = t.step > 0 ? `SCHRITT ${t.step}` : `WECKER ${timers.slice(0, i + 1).filter((u) => u.step === 0).length}`;
+            const where = t.step > 0 ? `Schritt ${t.step}` : `${t.total} Min.`;
             return (
               <View key={t.id} style={[s.tChip, done && s.tChipDone]}>
                 {!done && <View pointerEvents="none" style={[s.tFill, { width: `${Math.round(frac * 100)}%` as any }]} />}
                 <Hov
                   onPress={() => (done ? removeTimer(t.id) : t.step > 0 ? go(t.step) : undefined)}
                   style={s.tMain}
-                  accessibilityLabel={done ? `${name}: Zeit ist um, abstellen` : `${name}, noch ${mmss(sec)}`}
+                  accessibilityLabel={done ? `${t.label}: Zeit ist um, abstellen` : `${t.label}, ${where}, noch ${mmss(sec)}`}
                 >
-                  <Text style={[s.tName, done && { color: C.paper }]}>{name}</Text>
-                  <Text style={[s.tTime, done && { color: C.paper }]}>{done ? 'Zeit ist um!' : mmss(sec)}</Text>
+                  <Text style={[s.tLabel, { maxWidth: wide ? 210 : 132 }, done && { color: C.paper }]} numberOfLines={1}>
+                    {t.label}
+                  </Text>
+                  <View style={s.tLine}>
+                    {done && <AlarmClock size={20} color={C.paper} ringing />}
+                    <Text style={done ? s.tDone : s.tTime}>{done ? 'Zeit ist um!' : mmss(sec)}</Text>
+                    {!done && <Text style={s.tWhere}>{where}</Text>}
+                  </View>
                 </Hov>
-                <Hov onPress={() => removeTimer(t.id)} hitSlop={6} style={s.tX} accessibilityLabel={`${name} abstellen`}>
+                <Hov onPress={() => removeTimer(t.id)} hitSlop={6} style={s.tX} accessibilityLabel={`${t.label} abstellen`}>
                   <Text style={[s.tXText, done && { color: C.paper }]}>{done ? '✓' : '×'}</Text>
                 </Hov>
               </View>
@@ -212,8 +230,17 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
           {picker && (
             <View style={s.pick}>
               <Text style={s.pickLabel}>NEUER WECKER</Text>
+              <TextInput
+                value={pickName}
+                onChangeText={setPickName}
+                placeholder="Wofür? z. B. Nudeln"
+                placeholderTextColor={C.mut}
+                style={[s.pickInput, { width: wide ? 200 : '100%' }]}
+                accessibilityLabel="Wofür ist der Wecker?"
+                maxLength={28}
+              />
               {[3, 5, 10, 15, 20, 30].map((m) => (
-                <Hov key={m} onPress={() => addTimer(0, m)} style={s.pickBtn} hoverStyle={{ backgroundColor: C.pink }} accessibilityLabel={`Wecker auf ${m} Minuten`}>
+                <Hov key={m} onPress={() => addTimer(0, m, pickName.trim() || 'Eigener Wecker')} style={s.pickBtn} hoverStyle={{ backgroundColor: C.pink }} accessibilityLabel={`Wecker auf ${m} Minuten`}>
                   <Text style={s.pickBtnText}>{m} Min.</Text>
                 </Hov>
               ))}
@@ -268,18 +295,21 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   )}
                   {!!mins && !stepTimer && (
                     <Hov
-                      onPress={() => addTimer(page, mins)}
+                      onPress={() => addTimer(page, mins, timerPurpose(stepText, ingredients.map((it) => it.x), page))}
                       style={[s.timerBtn, timers.length >= MAX_TIMERS && { opacity: 0.4 }]}
                       disabled={timers.length >= MAX_TIMERS}
                       hoverStyle={{ backgroundColor: C.pink }}
                       accessibilityLabel={`Wecker auf ${mins} Minuten stellen`}
                     >
-                      <Text style={s.timerBtnText}>⏱ Wecker auf {mins} Min. stellen</Text>
+                      <Text style={s.timerBtnText}>⏱ Wecker für „{timerPurpose(stepText, ingredients.map((it) => it.x), page)}“ · {mins} Min.</Text>
                     </Hov>
                   )}
                   {!!stepTimer && (
                     <Hov onPress={() => removeTimer(stepTimer.id)} style={[s.timerBtn, stepLeft === 0 && { backgroundColor: C.red, borderColor: C.red }]} hoverStyle={{ opacity: 0.85 }} accessibilityLabel="Wecker abstellen">
-                      <Text style={[s.timerBtnText, { fontSize: 22 }, stepLeft === 0 && { color: C.paper }]}>{stepLeft === 0 ? 'Zeit ist um! Abstellen ✓' : `⏱ ${mmss(stepLeft)}  ·  abbrechen`}</Text>
+                      <View style={s.tLine}>
+                        {stepLeft === 0 && <AlarmClock size={24} color={C.paper} ringing />}
+                        <Text style={[s.timerBtnText, { fontSize: 22 }, stepLeft === 0 && { color: C.paper }]}>{stepLeft === 0 ? 'Zeit ist um! Abstellen ✓' : `⏱ ${mmss(stepLeft)}  ·  abbrechen`}</Text>
+                      </View>
                     </Hov>
                   )}
                 </>
@@ -317,6 +347,33 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
           </Hov>
         )}
       </View>
+
+      {/* Klingel-Karte: erscheint, sobald ein Wecker abgelaufen ist */}
+      {ringing && (
+        <View style={[StyleSheet.absoluteFill, s.ringBack]} pointerEvents="box-none">
+          <View style={[s.ringCard, { width: Math.min(380, width - 40) }]} accessibilityRole="alert">
+            <AlarmClock size={wide ? 112 : 92} color={C.red} ringing />
+            <Text style={s.ringTitle}>ZEIT IST UM!</Text>
+            <Text style={s.ringLabel}>{ringing.label}</Text>
+            {ringing.step > 0 && <Text style={s.ringWhere}>Schritt {ringing.step}</Text>}
+            <Hov onPress={() => removeTimer(ringing.id)} style={[s.nextBtn, { marginTop: 22, alignSelf: 'stretch' }]} hoverStyle={s.nextHover} accessibilityLabel="Wecker abstellen">
+              <Text style={[s.nextText, { textAlign: 'center' }]}>Abstellen ✓</Text>
+            </Hov>
+            {ringing.step > 0 && ringing.step !== page && (
+              <Hov
+                onPress={() => {
+                  removeTimer(ringing.id);
+                  go(ringing.step);
+                }}
+                style={s.ringLink}
+                accessibilityLabel={`Abstellen und zu Schritt ${ringing.step}`}
+              >
+                <Text style={s.ringLinkText}>Abstellen und zu Schritt {ringing.step}</Text>
+              </Hov>
+            )}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -353,12 +410,23 @@ const s = StyleSheet.create({
   tChipDone: { backgroundColor: C.red, borderColor: C.red },
   tFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: C.pink },
   tMain: { paddingLeft: 14, paddingRight: 6, paddingVertical: 6, justifyContent: 'center' },
-  tName: { fontFamily: F.semibold, fontSize: 10, letterSpacing: 1.8, color: C.red },
+  tLabel: { fontFamily: F.semibold, fontSize: 13, color: C.red },
+  tLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tDone: { fontFamily: F.semibold, fontSize: 17, lineHeight: 26, color: C.paper },
+  tWhere: { fontFamily: F.body, fontSize: 12, color: C.mut },
   tTime: { fontFamily: F.semibold, fontSize: 22, lineHeight: 26, color: C.ink, fontVariant: ['tabular-nums'] },
   tX: { width: 40, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   tXText: { fontSize: 20, color: C.red },
   pick: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' },
   pickLabel: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2, color: C.mut, marginRight: 2 },
+  pickInput: { borderBottomWidth: 1, borderColor: C.red, fontFamily: F.body, fontSize: 16, color: C.ink, paddingVertical: 8, minHeight: 40 },
+  ringBack: { backgroundColor: 'rgba(250,244,230,0.78)', alignItems: 'center', justifyContent: 'center' },
+  ringCard: { backgroundColor: C.bg, borderWidth: 1.5, borderColor: C.red, borderRadius: 18, paddingVertical: 28, paddingHorizontal: 26, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
+  ringTitle: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.red, marginTop: 14, paddingTop: 4 },
+  ringLabel: { fontFamily: F.semibold, fontSize: 19, color: C.ink, marginTop: 6, textAlign: 'center' },
+  ringWhere: { fontFamily: F.italic, fontSize: 15, color: C.mut, marginTop: 4 },
+  ringLink: { marginTop: 12, minHeight: 40, justifyContent: 'center' },
+  ringLinkText: { fontFamily: F.semibold, fontSize: 15, color: C.red, textDecorationLine: 'underline' },
   pickBtn: { borderWidth: 1, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
   pickBtnText: { fontFamily: F.semibold, fontSize: 15, color: C.red },
   ingText: { fontFamily: F.body, fontSize: 17, color: C.ink, textAlign: 'center' },
@@ -384,12 +452,6 @@ const s = StyleSheet.create({
 });
 
 /** Findet "8 Minuten", "8 Min." oder "8-10 Minuten" (nimmt die größere Zahl). */
-export function minutesIn(t: string): number {
-  const m = t.match(/(\d+)(?:\s*(?:-|–|bis)\s*(\d+))?\s*(?:Minuten|Minute|Min\.?)(?![a-zäöü])/i);
-  if (!m) return 0;
-  const n = Number(m[2] ?? m[1]);
-  return n > 0 && n <= 180 ? n : 0;
-}
 
 /** Kurzer Gong im Browser, wenn der Wecker abläuft. */
 function beep() {
@@ -413,13 +475,45 @@ function beep() {
 }
 
 /** Kommt die Zutat im Schritt vor? Vergleicht Wortanfänge, z. B. "Eier" in "die Eier verquirlen", "Zucchini" in "Zucchinischeiben". */
-export function mentions(step: string, ingredient: string): boolean {
-  const t = step.toLowerCase();
-  const words = ingredient
-    .toLowerCase()
-    .replace(/^(\d+[.,]?\d*\s*(g|kg|ml|l|el|tl|stück|stk\.?)?\s*)|^(eine?|halbe?|ein paar|etwas)\s+/g, '')
-    .split(/[\s,/-]+/)
-    .filter((w) => w.length >= 2);
-  const tokens = t.split(/[^a-zäöüß]+/);
-  return words.some((w) => (w.length <= 3 ? tokens.some((x) => x.startsWith(w)) : t.includes(w.slice(0, Math.max(4, w.length - 2)))));
+
+
+/** Kleiner Wecker zum Klingeln: wackelt, solange ringing gesetzt ist. */
+export function AlarmClock({ size = 40, color = C.red, ringing = false }: { size?: number; color?: string; ringing?: boolean }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!ringing || reduceMotion()) return;
+    const shake = (to: number) => Animated.timing(v, { toValue: to, duration: 60, easing: Easing.linear, useNativeDriver: ND });
+    const loop = Animated.loop(Animated.sequence([shake(1), shake(-1), shake(1), shake(-1), shake(1), shake(-1), shake(0), Animated.delay(520)]));
+    loop.start();
+    return () => {
+      loop.stop();
+      v.setValue(0);
+    };
+  }, [ringing, v]);
+  const rot = v.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] });
+  const jump = v.interpolate({ inputRange: [-1, 0, 1], outputRange: [-size * 0.03, 0, -size * 0.03] });
+  const waves = v.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 0.25, 1] });
+  return (
+    <View style={{ width: size, height: size }} pointerEvents="none">
+      {ringing && (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: waves }]}>
+          <Svg width={size} height={size} viewBox="0 0 48 48">
+            <Path d="M4 18 Q1.5 24 4 30 M44 18 Q46.5 24 44 30" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+          </Svg>
+        </Animated.View>
+      )}
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: jump }, { rotate: rot }] }]}>
+        <Svg width={size} height={size} viewBox="0 0 48 48">
+          <Path d="M8.5 14 A7 7 0 0 1 18 6.2 Z" fill={color} />
+          <Path d="M39.5 14 A7 7 0 0 0 30 6.2 Z" fill={color} />
+          <Path d="M20 7.4 L28 7.4 M24 7.4 L24 10.6" stroke={color} strokeWidth={2} strokeLinecap="round" />
+          <Path d="M14 39.5 L11 43.5 M34 39.5 L37 43.5" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+          <Circle cx="24" cy="26" r="14.5" fill={color} />
+          <Circle cx="24" cy="26" r="11" fill={color === C.paper ? C.red : C.paper} />
+          <Path d="M24 26 L24 18.6 M24 26 L29 29" stroke={color} strokeWidth={2} strokeLinecap="round" />
+          <Circle cx="24" cy="26" r="1.6" fill={color} />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
 }

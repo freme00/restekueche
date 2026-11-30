@@ -13,9 +13,9 @@ const VB_H = 160;
 const line = { stroke: C.ink, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 const thin = { ...line, strokeWidth: 1.1 };
 const CREAM = '#FFFDF5';
-const HAIR = '#3F2C21';
+const HAIR = '#4A3226';
 const HAIR_DARK = '#241811';
-const HAIR_LIGHT = '#B48A5A'; // ganz feine hellere Strähnchen
+const HAIR_LIGHT = '#9C7350'; // ganz feine hellere Strähnchen
 const SKIN = '#D3A07C';
 const SKIN_SHADE = '#B9845F';
 const SHIRT = '#FAF7F0';
@@ -201,11 +201,12 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       {/* Haarknoten hinten (bewegt sich mit dem Kopf) */}
       <Animated.View style={[full, headTf]} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Path d="M99 31 Q98 24 102 21 Q100 15 105 13 Q109 11 113 13 Q118 15 116 21 Q119 24 117 31 Z" fill={HAIR} />
-          <Path d="M103 16 q4 -3 9 -1 q3 3 0 6 M101.5 22 q5 2 12 0 M104 18.5 q3 1 6 0" stroke={HAIR_DARK} strokeWidth={0.9} fill="none" strokeLinecap="round" />
-          {/* ein, zwei lose Strähnen aus dem Knoten */}
-          <Path d="M114 13.5 q3.5 -2 5 0.5 M103 14 q-3 -1.5 -4.5 1" stroke={HAIR} strokeWidth={0.9} fill="none" strokeLinecap="round" />
-          <Path d="M106 13.4 q3 -1.4 6 0" stroke={HAIR_LIGHT} strokeWidth={0.6} fill="none" strokeLinecap="round" />
+          {/* weicher, voller Dutt auf dem Oberkopf */}
+          <Path d="M100.8 31 Q99.6 25.6 103 22.2 Q106.4 19.2 110.8 20 Q115.8 21.2 116.2 26 Q116.4 29.6 114.6 31 Z" fill={HAIR} />
+          <Path d="M103.4 25.6 Q106.4 21.6 111.8 22.4 Q114.6 23.2 115.2 25.6 Q112.6 24 108.8 24.2 Q105.6 24.6 103.4 25.6 Z" fill={HAIR_DARK} opacity={0.5} />
+          <Path d="M104.2 23 Q107 20.6 110.4 20.8 Q107.4 21.6 105.2 23.6 Z" fill={HAIR_LIGHT} opacity={0.55} />
+          {/* eine lose Schlaufe */}
+          <Path d="M111.4 20.2 Q114.8 17.6 117.4 19 Q114.8 19 112.6 21.2 Z" fill={HAIR} />
         </Layer>
       </Animated.View>
 
@@ -312,15 +313,12 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
           <Path d="M101 54 Q108 59 115 54" stroke={SKIN_SHADE} strokeWidth={1} fill="none" opacity={0.6} />
           <Path d="M97.6 50 q-0.8 2.6 1 3.4 q1.8 -0.8 1 -3.4" stroke={SILVER} strokeWidth={0.7} fill="none" />
           <Path d="M118.4 50 q0.8 2.6 -1 3.4 q-1.8 -0.8 -1 -3.4" stroke={SILVER} strokeWidth={0.7} fill="none" />
-          {/* Haaransatz: weich nach hinten genommen */}
-          <Path d="M97.2 44 Q96 29 108 28.5 Q120 29 118.8 44 Q117 36 112 33.6 Q108 32.4 104 33.6 Q99 36 97.2 44 Z" fill={HAIR} />
-          <Path d="M100 35 Q104 30.5 108 30.4 M110 30.6 Q115 31.5 117 36 M103 32.5 Q107 31 111 32" stroke={HAIR_DARK} strokeWidth={0.9} fill="none" strokeLinecap="round" />
-          {/* lose Strähnen, die das Gesicht umrahmen */}
-          <Path d="M98 38 Q95.6 43 97.2 47.5 Q98 50 97 52.5" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
-          <Path d="M99.5 37 Q98.4 41 99.4 44.5" stroke={HAIR} strokeWidth={0.8} fill="none" strokeLinecap="round" />
-          <Path d="M118 38 Q120.4 43 118.8 47.5 Q118 50 119 52.5" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
-          <Path d="M110 33.5 Q115 36 116 42" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
-          <Path d="M102 31.5 q4 -1.8 8 -1" stroke={HAIR_LIGHT} strokeWidth={0.6} fill="none" strokeLinecap="round" />
+          {/* Haare weich nach hinten genommen, mit leichtem Glanz */}
+          <Path d="M97 47 Q95.4 36 100 31.4 Q104 28 108 28 Q112 28 116 31.4 Q120.6 36 119 47 Q118 41 114.6 37.6 Q111 36 108 36.6 Q104.6 36 101.4 37.6 Q98 41 97 47 Z" fill={HAIR} />
+          <Path d="M101 33.6 Q105 30.2 110.4 30.4 Q106.2 31.6 102.8 34.6 Z" fill={HAIR_LIGHT} opacity={0.55} />
+          {/* zwei sanfte Strähnen, die das Gesicht umrahmen */}
+          <Path d="M98.8 38 Q95 44 96.6 50 Q97.2 53 95.8 55.6 Q99.2 52.6 98.8 48 Q98.4 43 100.6 39.4 Z" fill={HAIR} />
+          <Path d="M117.2 38 Q121 44 119.4 50 Q118.8 53 120.2 55.6 Q116.8 52.6 117.2 48 Q117.6 43 115.4 39.4 Z" fill={HAIR} />
         </Layer>
       </Animated.View>
 
