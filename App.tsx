@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { CookMode } from './src/CookMode';
 import { DishArt } from './src/DishArt';
 import { Vignette } from './src/Vignette';
 import { HeroIllustration, PlateIllustration } from './src/Illustration';
@@ -765,6 +766,12 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
   const wide = lay.wide;
   const artW = wide ? 400 : Math.min(lay.inner, 340);
   const no = String(n).padStart(2, '0');
+  const [cook, setCook] = useState(false);
+  const cookRef = useRef(false);
+  cookRef.current = cook;
+  useEffect(() => {
+    if (!r) setCook(false);
+  }, [r]);
   const ingredients = r
     ? [
         ...r.used.map((x) => ({ x, tag: 'vorhanden', tone: 'ink' as const })),
@@ -773,7 +780,7 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
       ]
     : [];
   return (
-    <Modal visible={!!r} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={!!r} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (cookRef.current ? setCook(false) : onClose())}>
       {r && (
         <View style={{ flex: 1, backgroundColor: C.bg }}>
           <ScrollView contentContainerStyle={[s.page, { paddingTop: 0, paddingBottom: 56, paddingHorizontal: lay.pad }]}>
@@ -810,6 +817,13 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
               </FadeIn>
             )}
 
+            <FadeIn delay={340} style={{ alignItems: 'center', marginTop: 22 }}>
+              <Hov onPress={() => setCook(true)} style={s.nextBtn} hoverStyle={s.btnHover} accessibilityRole="button">
+                <Text style={s.primaryText}>Jetzt kochen →</Text>
+              </Hov>
+              <Text style={[s.note, { marginTop: 8 }]}>Schritt für Schritt, ganz groß zum Weiterwischen.</Text>
+            </FadeIn>
+
             <Section n="Kapitel I" title="Was du brauchst" />
             {r.source === 'sammlung' && persons > 2 && (
               <Text style={[s.note, { marginTop: 0 }]}>Mengen nach Gefühl: Für {persons} Personen eher {persons >= 4 ? 'doppelt' : 'anderthalbmal'} so viel wie für zwei.</Text>
@@ -837,8 +851,11 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
             <View style={s.dEnd}>
               <PlateIllustration />
               <Text style={s.dEndText}>Guten Appetit!</Text>
-              <Hov onPress={onClose} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
-                <Text style={s.primaryText}>Zurück zu den Rezepten</Text>
+              <Hov onPress={() => setCook(true)} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
+                <Text style={s.primaryText}>Kochmodus starten</Text>
+              </Hov>
+              <Hov onPress={onClose} style={[s.linkBtn, { marginTop: 10, alignSelf: 'center' }]} accessibilityRole="button" hoverStyle={{ opacity: 0.6 }}>
+                <Text style={s.link}>Zurück zu den Rezepten</Text>
               </Hov>
             </View>
             </View>
@@ -847,6 +864,7 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
           <Hov onPress={onClose} hitSlop={10} style={s.dClose} accessibilityLabel="Rezept schließen" hoverStyle={s.roundHover}>
             <Text style={s.dCloseX}>×</Text>
           </Hov>
+          <CookMode r={cook ? r : null} onClose={() => setCook(false)} />
         </View>
       )}
     </Modal>
