@@ -472,7 +472,7 @@ function Main() {
             {step === 1 && (
               <>
                 <Section first n="Zweiter Gang" title="Worauf hast du Lust?" big />
-                <Text style={s.note}>Such dir eine Küche aus, die Reste machen alles mit.</Text>
+                <Text style={s.note}>Du wählst, ich koch’s dir.</Text>
                 <View style={[s.list, wide && s.listWide]}>
                   {CUISINES.map((c) => (
                     <Row
