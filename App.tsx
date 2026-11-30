@@ -41,7 +41,7 @@ const TIMES = [
   { v: 0, l: 'Sonntagstopf', d: 'darf ruhig länger blubbern' },
 ];
 
-const STEPS = ['Reste', 'Reise', 'Hunger'];
+const STEPS = ['Reste', 'Lust', 'Hunger'];
 type Step = 0 | 1 | 2 | 3; // 3 = Ergebnisse
 
 export default function App() {
@@ -471,8 +471,8 @@ function Main() {
 
             {step === 1 && (
               <>
-                <Section first n="Zweiter Gang" title="Wohin geht die Reise?" big />
-                <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
+                <Section first n="Zweiter Gang" title="Worauf hast du Lust?" big />
+                <Text style={s.note}>Such dir eine Küche aus, die Reste machen alles mit.</Text>
                 <View style={[s.list, wide && s.listWide]}>
                   {CUISINES.map((c) => (
                     <Row
@@ -632,7 +632,7 @@ function Main() {
               }}
             >
               <View style={[BTN.frame, !pantry.length && { borderColor: 'transparent' }]} pointerEvents="none" />
-              <Text style={[s.primaryText, !pantry.length && { color: C.red }]}>{lay.width < 420 ? 'Weiter →' : 'Weiter zur Reise →'}</Text>
+              <Text style={[s.primaryText, !pantry.length && { color: C.red }]}>Weiter →</Text>
             </Hov>
           )}
           {step === 3 && !busy && (
