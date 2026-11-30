@@ -195,8 +195,8 @@ function Main() {
 
               <View style={s.persons}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.basicsTitle}>WIE VIELE MÄULER?</Text>
-                  <Text style={s.basicsList}>{persons === 1 ? 'Nur ich' : `${persons} Personen essen mit`}</Text>
+                  <Text style={s.basicsTitle}>WER ISST MIT?</Text>
+                  <Text style={s.basicsList}>{persons === 1 ? 'Nur ich.' : `Wir sind zu ${persons}.`}</Text>
                 </View>
                 <Pressable style={[s.stepper, persons <= 1 && { opacity: 0.35 }]} disabled={persons <= 1} onPress={() => setPersons((n) => Math.max(1, n - 1))} accessibilityLabel="Eine Person weniger" hitSlop={6}>
                   <Text style={s.stepperText}>−</Text>
