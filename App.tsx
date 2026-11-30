@@ -1,3 +1,4 @@
+import { GreatVibes_400Regular } from '@expo-google-fonts/great-vibes';
 import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import { Lora_400Regular, Lora_400Regular_Italic, Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
 import { useFonts } from 'expo-font';
@@ -45,6 +46,7 @@ export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     InstrumentSerif_400Regular,
     InstrumentSerif_400Regular_Italic,
+    GreatVibes_400Regular,
     Lora_400Regular,
     Lora_400Regular_Italic,
     Lora_600SemiBold,
@@ -86,7 +88,7 @@ function Main() {
   const colW = wide ? Math.min(520, (lay.inner - 64) / 2) : lay.inner;
   const heroH = Math.round(Math.min(150 * lay.hs, (colW - 14 + 20) / 4.01));
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
-  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 330 : 450)) * 1.5)));
+  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.5)));
   const [step, setStep] = useState<Step>(0);
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
@@ -272,10 +274,14 @@ function Main() {
           <View style={CENTER}>
           <View style={s.tocBar}>
             <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn} accessibilityLabel="Zum Anfang">
-              <Text style={s.brand} accessibilityLabel="Vickys Resteküche">
-                <Text style={s.brandPre}>Vickys </Text>
-                RESTEKÜCHE
-              </Text>
+              <View style={s.logo} accessibilityLabel="Vickys Resteküche">
+                <Text style={s.logoScript}>Vickys</Text>
+                <View style={s.logoRow}>
+                  <View style={s.logoRule} />
+                  <Text style={s.logoCaps}>RESTEKÜCHE</Text>
+                  <View style={s.logoRule} />
+                </View>
+              </View>
             </Pressable>
             {Platform.OS !== 'web' && (
               <Pressable onPress={() => setSettingsOpen(true)} style={[s.tocBtn, { alignItems: 'flex-end' }]} accessibilityLabel="Einstellungen" hitSlop={8}>
@@ -1100,7 +1106,12 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
     paddingTop: 4,
   },
-  brandPre: { fontFamily: F.italic, fontSize: 22, letterSpacing: 0, color: C.red },
+  // Logo: Schreibschrift "Vickys" schwingt schräg über die gesperrten Versalien
+  logo: { alignItems: 'center', paddingTop: 2, paddingBottom: 4 },
+  logoScript: { fontFamily: F.script, fontSize: 56, lineHeight: 60, color: C.red, transform: [{ rotate: '-6deg' }], marginBottom: -19, marginLeft: -14, marginTop: 4, zIndex: 1 },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logoRule: { width: 16, height: 1, backgroundColor: C.ink },
+  logoCaps: { fontFamily: F.display, fontSize: 19, lineHeight: 22, letterSpacing: 5, color: C.ink, paddingTop: 2, marginRight: -5 },
   tocLabel: { fontFamily: F.italic, fontSize: 14, color: C.mut },
   tocDivider: {
     width: HAIRLINE,

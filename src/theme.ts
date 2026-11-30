@@ -13,6 +13,7 @@ export const C = {
 export const F = {
   display: 'InstrumentSerif_400Regular', // hohe, schmale Serifenschrift für Titel (in Versalien)
   displayItalic: 'InstrumentSerif_400Regular_Italic',
+  script: 'GreatVibes_400Regular', // Schreibschrift nur fürs Logo
   body: 'Lora_400Regular',
   italic: 'Lora_400Regular_Italic',
   semibold: 'Lora_600SemiBold',

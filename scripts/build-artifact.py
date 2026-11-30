@@ -9,7 +9,7 @@ import base64, glob, re
 
 js = open(glob.glob('dist/_expo/static/js/web/index-*.js')[0]).read()
 USED = ['InstrumentSerif_400Regular.', 'InstrumentSerif_400Regular_Italic.', 'Lora_400Regular.',
-        'Lora_400Regular_Italic.', 'Lora_600SemiBold.', 'Lora_700Bold.']
+        'Lora_400Regular_Italic.', 'Lora_600SemiBold.', 'Lora_700Bold.', 'GreatVibes_400Regular.']
 for path in sorted(set(re.findall(r'"(/assets/[^"]+\.ttf)"', js))):
     if any(path.split('/')[-1].startswith(u) for u in USED):
         data = base64.b64encode(open('dist' + path, 'rb').read()).decode()
