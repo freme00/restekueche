@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 // Kleine, ruhige Bewegungen. Wer in iOS "Bewegung reduzieren" eingeschaltet hat, bekommt keine Animationen.
 export const ND = Platform.OS !== 'web';
@@ -140,4 +140,54 @@ export function usePressScale() {
       useNativeDriver: ND,
     }).start();
   return { scale: v, onPressIn: () => to(0.95), onPressOut: () => to(1) };
+}
+
+/** Weiche CSS-Übergänge im Browser, damit Hover-Farben nicht hart umspringen. */
+const WEB_TRANSITION: any =
+  Platform.OS === 'web' ? { transitionProperty: 'background-color, opacity, transform, border-color', transitionDuration: '180ms', transitionTimingFunction: 'ease-out' } : null;
+
+/** Pressable mit Hover-Zustand (Maus am Mac). Auf dem iPhone verhält es sich wie ein normales Pressable. */
+export function Hov({ style, hoverStyle, onHoverIn, onHoverOut, ...rest }: PressableProps & { hoverStyle?: StyleProp<ViewStyle> }) {
+  const [h, setH] = useState(false);
+  return (
+    <Pressable
+      {...rest}
+      onHoverIn={(e) => {
+        setH(true);
+        onHoverIn?.(e);
+      }}
+      onHoverOut={(e) => {
+        setH(false);
+        onHoverOut?.(e);
+      }}
+      style={(st) => [WEB_TRANSITION, typeof style === 'function' ? style(st) : style, h && !rest.disabled && hoverStyle]}
+    />
+  );
+}
+
+/** Animierter Hover-Wert 0..1 für aufwendigere Effekte (Anheben, Wackeln). */
+export function useHover() {
+  const v = useRef(new Animated.Value(0)).current;
+  const to = (x: number) => (reduce ? v.setValue(x) : Animated.spring(v, { toValue: x, friction: 7, tension: 160, useNativeDriver: ND }).start());
+  return { v, onHoverIn: () => to(1), onHoverOut: () => to(0) };
+}
+
+/** Bewegt den Inhalt beim Überfahren leicht (für Listenzeilen und Zeichnungen). */
+export function HoverShift({ children, x = 0, rotate = 0, scale = 1, style }: { children: ReactNode; x?: number; rotate?: number; scale?: number; style?: StyleProp<ViewStyle> }) {
+  const hv = useHover();
+  return (
+    <Pressable onHoverIn={hv.onHoverIn} onHoverOut={hv.onHoverOut} style={style as any} accessible={false}>
+      <Animated.View
+        style={{
+          transform: [
+            { translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, x] }) },
+            { rotate: hv.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${rotate}deg`] }) },
+            { scale: hv.v.interpolate({ inputRange: [0, 1], outputRange: [1, scale] }) },
+          ],
+        }}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
 }

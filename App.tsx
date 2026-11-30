@@ -22,8 +22,9 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { DishArt } from './src/DishArt';
+import { Vignette } from './src/Vignette';
 import { HeroIllustration, PlateIllustration } from './src/Illustration';
-import { Bob, EASE, FadeIn, ND, PopIn, reduceMotion, usePressScale } from './src/motion';
+import { Bob, EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, matchLocal, normalize, Suggestion } from './src/recipes';
 import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
@@ -235,12 +236,12 @@ function Main() {
               const reachable = i === 0 || pantry.length > 0;
               const active = step === i;
               return (
-                <Pressable key={label} style={s.stepBtn} disabled={!reachable || busy} onPress={() => go(i as Step)} accessibilityState={{ selected: active }}>
+                <Hov key={label} style={s.stepBtn} hoverStyle={{ opacity: 0.7 }} disabled={!reachable || busy} onPress={() => go(i as Step)} accessibilityState={{ selected: active }}>
                   <View style={[s.stepInner, !reachable && { opacity: 0.35 }]}>
                     <Text style={[s.stepRoman, active && s.stepActive]}>{['I', 'II', 'III'][i]}</Text>
                     <Text style={[s.stepLabel, active && s.stepActive]}>{label}</Text>
                   </View>
-                </Pressable>
+                </Hov>
               );
             })}
             {stepsW > 0 && (
@@ -270,7 +271,9 @@ function Main() {
             {step === 0 && (
               <>
                 <View style={s.heroArt}>
-                  <HeroIllustration width={340} height={140} />
+                  <HoverShift rotate={-2} scale={1.03}>
+                    <HeroIllustration width={340} height={140} />
+                  </HoverShift>
                 </View>
                 <View style={s.hero}>
                   <Text style={s.h1}>{'WAS IST\nNOCH DA?'}</Text>
@@ -292,20 +295,20 @@ function Main() {
                     returnKeyType="done"
                     submitBehavior="submit"
                   />
-                  <Pressable style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen">
+                  <Hov style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen" hoverStyle={s.roundHover}>
                     <Text style={s.addBtnText}>+</Text>
-                  </Pressable>
+                  </Hov>
                 </View>
                 <View style={s.chips}>
                   {pantry.length === 0 && <Text style={[s.empty, hint && { color: C.red }]}>{hint ? 'Trag erst mindestens einen Rest ein.' : 'Dein Körbchen ist noch leer.'}</Text>}
                   {pantry.map((x, i) => (
                     <PopIn key={x} style={{ maxWidth: '100%' }}>
-                      <Pressable style={s.chip} onPress={() => setPantry((p) => p.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`}>
+                      <Hov style={s.chip} onPress={() => setPantry((p) => p.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`} hoverStyle={{ backgroundColor: '#EDA08F' }}>
                         <Text style={s.chipText} numberOfLines={1}>
                           {x}
                         </Text>
                         <Text style={s.chipX}>×</Text>
-                      </Pressable>
+                      </Hov>
                     </PopIn>
                   ))}
                 </View>
@@ -322,9 +325,9 @@ function Main() {
                   </Pressable>
                 )}
                 {pantry.length > 0 && (
-                  <Pressable onPress={clearAll} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8}>
+                  <Hov onPress={clearAll} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
                     <Text style={s.link}>Körbchen leeren</Text>
-                  </Pressable>
+                  </Hov>
                 )}
                 </View>
                 <View style={s.persons}>
@@ -332,7 +335,7 @@ function Main() {
                     <Text style={s.basicsTitle}>WER ISST MIT?</Text>
                     <Text style={s.basicsList}>{persons === 1 ? 'Nur ich heute.' : `Wir sind zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst', 'siebt', 'acht'][persons]}.`}</Text>
                   </View>
-                  <Pressable
+                  <Hov hoverStyle={s.roundHover}
                     style={[s.stepper, persons <= 1 && { opacity: 0.35 }]}
                     disabled={persons <= 1}
                     onPress={() => setPersons((n) => Math.max(1, n - 1))}
@@ -340,11 +343,11 @@ function Main() {
                     hitSlop={6}
                   >
                     <Text style={s.stepperText}>−</Text>
-                  </Pressable>
+                  </Hov>
                   <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>
                     {persons}
                   </Text>
-                  <Pressable
+                  <Hov hoverStyle={s.roundHover}
                     style={[s.stepper, persons >= 8 && { opacity: 0.35 }]}
                     disabled={persons >= 8}
                     onPress={() => setPersons((n) => Math.min(8, n + 1))}
@@ -352,7 +355,7 @@ function Main() {
                     hitSlop={6}
                   >
                     <Text style={s.stepperText}>+</Text>
-                  </Pressable>
+                  </Hov>
                 </View>
 
                 <Basics items={basics} onChange={setBasics} />
@@ -365,17 +368,17 @@ function Main() {
                 <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
                 <View style={s.list}>
                   {CUISINES.map((c) => (
-                    <Pressable
+                    <Row
                       key={c.key}
                       onPress={() => {
                         setCuisine(c.key);
                         setTimeout(() => go(2), reduceMotion() ? 0 : 220);
                       }}
-                      style={s.listRow}
-                    >
-                      <Text style={[s.listTitle, cuisine === c.key && { color: C.red }]}>{c.label.toUpperCase()}</Text>
-                      <Text style={s.listArrow}>{cuisine === c.key ? '●' : '→'}</Text>
-                    </Pressable>
+                      arrow={cuisine === c.key ? '●' : '→'}
+                      title={c.label}
+                      icon={c.key}
+                      active={cuisine === c.key}
+                    />
                   ))}
                 </View>
               </>
@@ -389,21 +392,19 @@ function Main() {
                 </Text>
                 <View style={s.list}>
                   {TIMES.map((t) => (
-                    <Pressable
+                    <Row
                       key={t.l}
                       onPress={() => {
                         if (busy) return;
                         setMaxMinutes(t.v);
                         setTimeout(() => findRecipes(t.v), reduceMotion() ? 0 : 220);
                       }}
-                      style={s.listRow}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[s.listTitle, maxMinutes === t.v && { color: C.red }]}>{t.l.toUpperCase()}</Text>
-                        <Text style={s.listSub}>{t.d}</Text>
-                      </View>
-                      <Text style={s.listArrow}>→</Text>
-                    </Pressable>
+                      arrow="→"
+                      title={t.l}
+                      sub={t.d}
+                      icon={`zeit${t.v}` as 'zeit20'}
+                      active={maxMinutes === t.v}
+                    />
                   ))}
                 </View>
               </>
@@ -436,9 +437,9 @@ function Main() {
                     <PlateIllustration />
                     <Text style={s.emptyTitle}>Hier fällt uns gerade nichts ein.</Text>
                     <Text style={s.empty}>Probier eine andere Küche oder ergänz noch ein, zwei Zutaten.</Text>
-                    <Pressable onPress={() => go(1)} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8}>
+                    <Hov onPress={() => go(1)} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
                       <Text style={s.link}>Andere Küche wählen</Text>
-                    </Pressable>
+                    </Hov>
                   </View>
                 )}
                 {!busy && !!results?.length && (
@@ -477,7 +478,7 @@ function Main() {
             <View />
           )}
           {step === 0 && (
-            <Pressable
+            <Hov hoverStyle={pantry.length ? s.btnHover : undefined}
               style={[s.nextBtn, !pantry.length && { opacity: 0.4 }]}
               onPress={() => {
                 if (pantry.length) return go(1);
@@ -486,12 +487,12 @@ function Main() {
               }}
             >
               <Text style={s.primaryText}>Weiter</Text>
-            </Pressable>
+            </Hov>
           )}
           {step === 3 && !busy && (
-            <Pressable style={s.nextBtn} onPress={() => go(0)}>
+            <Hov style={s.nextBtn} onPress={() => go(0)} hoverStyle={s.btnHover}>
               <Text style={s.primaryText}>Noch mal</Text>
-            </Pressable>
+            </Hov>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -518,6 +519,47 @@ function Section({ n, title, big, first }: { n: string; title: string; big?: boo
       <Text style={s.part}>{n}</Text>
       <Text style={[s.section, big && s.sectionBig]}>{title.toUpperCase()}</Text>
     </View>
+  );
+}
+
+/** Zeile im Inhaltsverzeichnis-Stil; mit Maus wird sie rot, rückt ein und der Pfeil wandert. */
+function Row({ onPress, title, sub, arrow, active, icon }: { onPress: () => void; title: string; sub?: string; arrow: string; active?: boolean; icon?: Parameters<typeof Vignette>[0]['id'] }) {
+  const hv = useHover();
+  const [h, setH] = useState(false);
+  const shift = (px: number) => ({ transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, px] }) }] });
+  return (
+    <Hov
+      onPress={onPress}
+      onHoverIn={() => {
+        setH(true);
+        hv.onHoverIn();
+      }}
+      onHoverOut={() => {
+        setH(false);
+        hv.onHoverOut();
+      }}
+      style={s.listRow}
+      hoverStyle={{ backgroundColor: '#F3E3CC' }}
+    >
+      {!!icon && (
+        <Animated.View
+          style={{
+            marginRight: 12,
+            transform: [
+              { rotate: hv.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-6deg'] }) },
+              { scale: hv.v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) },
+            ],
+          }}
+        >
+          <Vignette id={icon} size={56} />
+        </Animated.View>
+      )}
+      <Animated.View style={[{ flex: 1 }, shift(10)]}>
+        <Text style={[s.listTitle, (active || h) && { color: C.red }]}>{title.toUpperCase()}</Text>
+        {!!sub && <Text style={s.listSub}>{sub}</Text>}
+      </Animated.View>
+      <Animated.Text style={[s.listArrow, shift(-4)]}>{arrow}</Animated.Text>
+    </Hov>
   );
 }
 
@@ -576,12 +618,12 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
           <Text style={[s.note, { textAlign: 'left' }]}>Was du sowieso immer da hast, z. B. Nudeln, Reis oder Gewürze. Antippen entfernt.</Text>
           <View style={[s.chips, { justifyContent: 'flex-start' }]}>
             {items.map((x, i) => (
-              <Pressable key={x + i} style={s.chipLine} onPress={() => onChange(items.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`}>
+              <Hov key={x + i} style={s.chipLine} onPress={() => onChange(items.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`} hoverStyle={{ backgroundColor: C.pink, borderColor: C.pink }}>
                 <Text style={s.chipText} numberOfLines={1}>
                   {x}
                 </Text>
                 <Text style={s.chipX}>×</Text>
-              </Pressable>
+              </Hov>
             ))}
           </View>
           <View style={[s.addRow, { marginTop: 10 }]}>
@@ -595,9 +637,9 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
               returnKeyType="done"
               submitBehavior="submit"
             />
-            <Pressable style={s.addBtn} onPress={add} accessibilityLabel="Zur Grundausstattung hinzufügen">
+            <Hov style={s.addBtn} onPress={add} accessibilityLabel="Zur Grundausstattung hinzufügen" hoverStyle={s.roundHover}>
               <Text style={s.addBtnText}>+</Text>
-            </Pressable>
+            </Hov>
           </View>
           {!isDefault && (
             <Pressable onPress={() => onChange(BASICS)} style={s.linkBtn} hitSlop={8}>
@@ -615,17 +657,30 @@ function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => 
   const { width } = useWindowDimensions();
   const tileW = Math.floor((Math.min(width, 520) - 44 - 14) / 2);
   const press = usePressScale();
+  const hv = useHover();
+  const lift = hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
   return (
     <Pressable
       style={{ flex: 1 }}
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
+      onHoverIn={hv.onHoverIn}
+      onHoverOut={hv.onHoverOut}
       accessibilityRole="button"
       accessibilityLabel={`${r.name}, Zubereitung öffnen`}
     >
-      <Animated.View style={[s.tile, { width: tileW, flex: 1, transform: [{ scale: press.scale }] }]}>
-        <DishArt kind={r.dish} width={tileW} height={Math.round(tileW * 0.75)} />
+      <Animated.View style={[s.tile, { width: tileW, flex: 1, transform: [{ scale: press.scale }, { translateY: lift }] }]}>
+        <Animated.View
+          style={{
+            transform: [
+              { rotate: hv.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-3deg'] }) },
+              { scale: hv.v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) },
+            ],
+          }}
+        >
+          <DishArt kind={r.dish} width={tileW} height={Math.round(tileW * 0.75)} />
+        </Animated.View>
         <Text style={s.part}>Rezept Nr. {n}</Text>
         <Text style={s.tileName} numberOfLines={4} ellipsizeMode="tail">
           {r.name.toUpperCase()}
@@ -639,7 +694,7 @@ function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => 
           </Text>
         )}
         <View style={{ flex: 1 }} />
-        <Text style={s.tileOpen}>Rezept ansehen →</Text>
+        <Animated.Text style={[s.tileOpen, { transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }]}>Rezept ansehen →</Animated.Text>
       </Animated.View>
     </Pressable>
   );
@@ -718,14 +773,14 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
             <View style={s.dEnd}>
               <PlateIllustration />
               <Text style={s.dEndText}>Guten Appetit!</Text>
-              <Pressable onPress={onClose} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button">
+              <Hov onPress={onClose} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
                 <Text style={s.primaryText}>Zurück zu den Rezepten</Text>
-              </Pressable>
+              </Hov>
             </View>
           </ScrollView>
-          <Pressable onPress={onClose} hitSlop={10} style={s.dClose} accessibilityLabel="Rezept schließen">
+          <Hov onPress={onClose} hitSlop={10} style={s.dClose} accessibilityLabel="Rezept schließen" hoverStyle={s.roundHover}>
             <Text style={s.dCloseX}>×</Text>
-          </Pressable>
+          </Hov>
         </View>
       )}
     </Modal>
@@ -1105,6 +1160,8 @@ const s = StyleSheet.create({
     rowGap: 22,
     marginTop: 14,
   },
+  roundHover: { backgroundColor: C.pink },
+  btnHover: { backgroundColor: '#B82E22', transform: [{ translateY: -2 }] },
   tileOpen: { fontFamily: F.semibold, fontSize: 13, color: C.red, marginTop: 8 },
   loadingLine: { fontFamily: F.italic, fontSize: 16, color: C.mut, textAlign: 'center' },
   tile: {
