@@ -34,6 +34,39 @@ export const DISH_KINDS: DishKind[] = [
   'pfannkuchen', 'suppe', 'curry', 'fruehstueck', 'fisch', 'haehnchen', 'wrap', 'dip', 'kartoffel', 'pizza',
 ];
 
+// Verwandte Zeichnungen, falls zwei Rezepte dieselbe bekämen
+const DISH_ALT: Partial<Record<DishKind, DishKind[]>> = {
+  nudeln: ['schale', 'pfanne', 'topf', 'ofen'],
+  pfanne: ['schale', 'topf', 'ofen', 'pfannkuchen'],
+  schale: ['curry', 'topf', 'salat', 'pfanne'],
+  topf: ['suppe', 'curry', 'schale', 'pfanne'],
+  suppe: ['topf', 'schale', 'curry'],
+  curry: ['schale', 'topf', 'suppe'],
+  salat: ['schale', 'dip', 'wrap'],
+  ofen: ['kartoffel', 'pizza', 'pfanne'],
+  kartoffel: ['pfanne', 'ofen', 'schale'],
+  brot: ['dip', 'fladen', 'wrap'],
+  fladen: ['wrap', 'brot', 'pizza'],
+  wrap: ['fladen', 'brot', 'salat'],
+  haehnchen: ['pfanne', 'ofen', 'curry'],
+  fisch: ['pfanne', 'ofen', 'schale'],
+  fruehstueck: ['pfannkuchen', 'brot', 'schale'],
+  pfannkuchen: ['fruehstueck', 'pfanne'],
+  dip: ['brot', 'salat'],
+  pizza: ['fladen', 'ofen'],
+};
+
+/** Sorgt dafür, dass im Ergebnis-Raster keine Zeichnung doppelt vorkommt. */
+export function distinctDishes<T extends { dish: DishKind }>(list: T[]): T[] {
+  const used = new Set<DishKind>();
+  return list.map((r) => {
+    let d = r.dish;
+    if (used.has(d)) d = (DISH_ALT[d] ?? []).find((a) => !used.has(a)) ?? DISH_KINDS.find((a) => !used.has(a)) ?? d;
+    used.add(d);
+    return d === r.dish ? r : { ...r, dish: d };
+  });
+}
+
 // Reihenfolge zählt: Das erste passende Wort gewinnt.
 const DISH_WORDS: [DishKind, RegExp][] = [
   ['fruehstueck', /porridge|müsli|haferbrei|overnight|granola|joghurt-bowl|frühstück/],

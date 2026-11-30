@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Animated,
   Alert,
+  Easing,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -30,7 +31,7 @@ import Svg, { Path } from 'react-native-svg';
 import { PlateIllustration } from './src/Illustration';
 import { EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
-import { BASICS, CUISINES, CuisineKey, matchLocal, normalize, Suggestion } from './src/recipes';
+import { BASICS, CUISINES, CuisineKey, distinctDishes, matchLocal, normalize, Suggestion } from './src/recipes';
 import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
 import { C, F, HAIRLINE } from './src/theme';
 
@@ -108,6 +109,8 @@ function Main() {
   // 4 Rezepte: 4 nebeneinander (sehr breit) oder 2×2, sonst bis zu 3 Spalten
   const cols = lay.inner < 640 ? 2 : nRes === 4 ? (lay.inner >= 1100 ? 4 : 2) : nRes > 0 && nRes <= 2 ? 2 : 3;
   const tileGap = wide ? 32 : 14;
+  // Zeichnung so hoch, dass auf dem Mac die erste Reihe samt „Rezept ansehen“ ins Fenster passt
+  const artH = wide ? Math.max(120, Math.min(300, lay.height - (lay.height < 780 ? 480 : 560))) : 999;
   const tileW = Math.min(cols === 2 && lay.inner >= 640 ? 300 : 400, Math.floor((lay.inner - tileGap * (cols - 1)) / cols));
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -121,7 +124,7 @@ function Main() {
         if (st.persons) setPersons(st.persons);
         if (st.pantry.length && st.step && st.step >= 1 && st.step <= 3) {
           if (st.step === 3 && Array.isArray(st.results) && st.results.length) {
-            setResults(st.results as Suggestion[]);
+            setResults(distinctDishes(st.results as Suggestion[]));
             setNote(st.note ?? '');
             setStep(3);
           } else if (st.step < 3) setStep(st.step as Step);
@@ -214,6 +217,7 @@ function Main() {
     const doClear = () => {
       setUndo(pantry);
       setPantry([]);
+      setFlash([]);
       setResults(null);
       setTimeout(() => setUndo(null), 6000);
     };
@@ -242,7 +246,7 @@ function Main() {
     const id = ++req.current;
     const book = (why: string) => {
       const { list, longer } = fromBook(opts);
-      setResults(list);
+      setResults(distinctDishes(list));
       setNote(list.length ? [why, longer ? 'Ein paar brauchen etwas länger als gewünscht.' : ''].filter(Boolean).join(' ') : '');
     };
     if (!apiKey && Platform.OS !== 'web') return book('Aus unserem Rezeptbuch.');
@@ -253,7 +257,7 @@ function Main() {
       const list = await suggestWithClaude({ apiKey, pantry, ...opts });
       if (id !== req.current) return;
       if (list.length) {
-        setResults(list.map((x) => ({ ...x, cuisine: x.cuisine ? x.cuisine.charAt(0).toUpperCase() + x.cuisine.slice(1) : x.cuisine })));
+        setResults(distinctDishes(list.map((x) => ({ ...x, cuisine: x.cuisine ? x.cuisine.charAt(0).toUpperCase() + x.cuisine.slice(1) : x.cuisine }))));
         setNote('');
       } else book('Der Ideen-Fee ist dazu gerade nichts eingefallen, darum blättern wir in unserem Rezeptbuch.');
     } catch (e) {
@@ -495,7 +499,7 @@ function Main() {
 
             {step === 3 && (
               <>
-                {!(busy && lay.height < 700) && <Section first n="Hauptgang" title="Heute gibt’s …" big />}
+                {!(lay.height < (busy ? 700 : 780) && wide) && !(busy && lay.height < 700) && <Section first n="Hauptgang" title="Heute gibt’s …" big />}
                 <View style={s.metaBar}>
                   <Text style={s.metaCell}>
                     {persons} {persons === 1 ? 'Person' : 'Personen'}
@@ -528,7 +532,7 @@ function Main() {
                     <View style={[s.grid, { columnGap: tileGap, rowGap: wide ? 36 : 22 }]}>
                       {results.map((r, i) => (
                         <FadeIn key={r.name + i} delay={i * 110} dy={22}>
-                          <DishTile r={r} n={i + 1} w={tileW} limit={maxMinutes} onPress={() => setOpen(i)} />
+                          <DishTile r={r} n={i + 1} w={tileW} artH={artH} limit={maxMinutes} onPress={() => setOpen(i)} />
                         </FadeIn>
                       ))}
                     </View>
@@ -741,10 +745,48 @@ function LoadingLine({ items }: { items: string[] }) {
     const t = setInterval(() => setI((x) => x + 1), 2600);
     return () => clearInterval(t);
   }, []);
+  return <WaveLine key={i} text={lines[i % lines.length]} />;
+}
+
+/** Ladespruch, der Buchstabe für Buchstabe auftaucht und dann sanft wie eine Welle wogt. */
+function WaveLine({ text }: { text: string }) {
+  const enter = useRef(new Animated.Value(0)).current;
+  const wave = useRef(new Animated.Value(0)).current;
+  const still = reduceMotion();
+  useEffect(() => {
+    if (still) return;
+    Animated.timing(enter, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start();
+    const loop = Animated.loop(Animated.timing(wave, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: ND }));
+    loop.start();
+    return () => loop.stop();
+  }, [enter, wave, still]);
+  if (still) return <Text style={s.loadingLine}>{text}</Text>;
+  const chars = [...text];
+  const n = chars.length;
+  const steps = Array.from({ length: 13 }, (_, k) => k / 12);
+  let idx = 0;
   return (
-    <FadeIn key={i} dy={6}>
-      <Text style={s.loadingLine}>{lines[i % lines.length]}</Text>
-    </FadeIn>
+    <View style={s.waveWrap} accessible accessibilityLabel={text}>
+      {text.split(' ').map((word, wi) => (
+        <View key={wi} style={{ flexDirection: 'row' }}>
+          {[...word].map((ch) => {
+            const i = idx++;
+            const phase = i * 0.055;
+            const start = (i / n) * 0.65;
+            const ty = wave.interpolate({ inputRange: steps, outputRange: steps.map((t) => -3.2 * Math.sin(2 * Math.PI * (t - phase))) });
+            const rise = enter.interpolate({ inputRange: [start, start + 0.35], outputRange: [14, 0], extrapolate: 'clamp' });
+            const op = enter.interpolate({ inputRange: [start, start + 0.3], outputRange: [0, 1], extrapolate: 'clamp' });
+            return (
+              <Animated.Text key={i} style={[s.loadingLine, { paddingHorizontal: 0, opacity: op, transform: [{ translateY: Animated.add(ty, rise) }] }]}>
+                {ch}
+              </Animated.Text>
+            );
+          })}
+          {(idx++, null)}
+          <Text style={[s.loadingLine, { paddingHorizontal: 0 }]}> </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -816,7 +858,8 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
 }
 
 /** Ein Rezeptvorschlag als Zeichnung; Antippen öffnet die Zubereitung. */
-function DishTile({ r, n, w: tileW, limit, onPress }: { r: Suggestion; n: number; w: number; limit: number; onPress: () => void }) {
+function DishTile({ r, n, w: tileW, artH = 999, limit, onPress }: { r: Suggestion; n: number; w: number; artH?: number; limit: number; onPress: () => void }) {
+  const ah = Math.min(Math.round(tileW * 0.75), artH);
   const over = limit > 0 && r.timeMinutes > limit;
   const press = usePressScale();
   const hv = useHover();
@@ -841,7 +884,7 @@ function DishTile({ r, n, w: tileW, limit, onPress }: { r: Suggestion; n: number
             ],
           }}
         >
-          <DishArt kind={r.dish} width={tileW} height={Math.round(tileW * 0.75)} />
+          <DishArt kind={r.dish} width={Math.round(ah / 0.75)} height={ah} />
         </Animated.View>
         <Text style={s.part}>Rezept Nr. {n}</Text>
         <Text style={s.tileName} numberOfLines={4} ellipsizeMode="tail">
@@ -1366,6 +1409,7 @@ const s = StyleSheet.create({
   roundHover: { backgroundColor: C.pink },
   btnHover: { backgroundColor: '#B82E22', transform: [{ translateY: -2 }] },
   tileOpen: { fontFamily: F.semibold, fontSize: 13, color: C.red, marginTop: 8 },
+  waveWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 12 },
   loadingLine: { fontFamily: F.display, fontSize: 26, lineHeight: 30, color: C.ink, textAlign: 'center', paddingHorizontal: 12 },
   tile: {
     alignItems: 'center',

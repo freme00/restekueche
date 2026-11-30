@@ -31,9 +31,17 @@ export function TomatoHalf(x: number, y: number, r = 7) {
     <G>
       <Circle cx={x} cy={y} r={r} fill={C.red} />
       <Circle cx={x} cy={y} r={r} {...L()} />
-      <Circle cx={x} cy={y} r={r * 0.55} stroke={CREAM} strokeWidth={1.1 * K} fill="none" />
-      <Circle cx={x - r * 0.25} cy={y} r={0.9 * K} fill={CREAM} />
-      <Circle cx={x + r * 0.25} cy={y + r * 0.1} r={0.9 * K} fill={CREAM} />
+      {/* drei Kammern mit Kernen, wie eine aufgeschnittene Tomate (kein Gesicht) */}
+      <Path
+        d={`M${x} ${y} L${x} ${y - r * 0.62} M${x} ${y} L${x - r * 0.54} ${y + r * 0.31} M${x} ${y} L${x + r * 0.54} ${y + r * 0.31}`}
+        stroke={CREAM}
+        strokeWidth={0.9 * K}
+        strokeLinecap="round"
+      />
+      {[-150, -30, 90].map((a) => {
+        const rad = (a * Math.PI) / 180;
+        return <Ellipse key={a} cx={x + Math.cos(rad) * r * 0.42} cy={y + Math.sin(rad) * r * 0.42} rx={0.9 * K} ry={0.6 * K} fill="#F6D98A" />;
+      })}
     </G>
   );
 }
