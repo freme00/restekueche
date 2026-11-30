@@ -28,12 +28,12 @@ import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
 import { C, F, HAIRLINE } from './src/theme';
 
 const TIMES = [
-  { v: 20, l: 'Schnell', d: 'bis 20 Minuten' },
-  { v: 40, l: 'Mittel', d: 'bis 40 Minuten' },
-  { v: 0, l: 'Lang', d: 'darf auch länger dauern' },
+  { v: 20, l: 'Blitzküche', d: 'in 20 Minuten auf dem Teller' },
+  { v: 40, l: 'Feierabend', d: 'bis 40 Minuten, ganz entspannt' },
+  { v: 0, l: 'Sonntagstopf', d: 'darf ruhig länger blubbern' },
 ];
 
-const STEPS = ['Zutaten', 'Küche', 'Zeit'];
+const STEPS = ['Reste', 'Reise', 'Hunger'];
 type Step = 0 | 1 | 2 | 3; // 3 = Ergebnisse
 
 export default function App() {
@@ -61,6 +61,7 @@ function Main() {
   const [input, setInput] = useState('');
   const [cuisine, setCuisine] = useState<CuisineKey>('alle');
   const [maxMinutes, setMaxMinutes] = useState(0);
+  const [persons, setPersons] = useState(2);
   const [basics, setBasics] = useState<string[]>(BASICS);
   const [open, setOpen] = useState<number | null>(null);
   const [apiKey, setApiKey] = useState('');
@@ -78,6 +79,7 @@ function Main() {
         setPantry(st.pantry);
         setCuisine(st.cuisine);
         setMaxMinutes(st.maxMinutes);
+        if (st.persons) setPersons(st.persons);
         setBasics(st.basics ?? (st.basicsAvailable === false ? [] : BASICS));
       }
       setApiKey(k);
@@ -86,8 +88,8 @@ function Main() {
   }, []);
 
   useEffect(() => {
-    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics });
-  }, [loaded, pantry, cuisine, maxMinutes, basics]);
+    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics, persons });
+  }, [loaded, pantry, cuisine, maxMinutes, basics, persons]);
 
   function go(next: Step) {
     setStep(next);
@@ -120,7 +122,7 @@ function Main() {
   async function findRecipes(minutes: number) {
     setMaxMinutes(minutes);
     go(3);
-    const opts = { cuisine, maxMinutes: minutes, basics };
+    const opts = { cuisine, maxMinutes: minutes, basics, persons };
     setOpen(null);
     if (!apiKey && Platform.OS !== 'web') {
       setResults(matchLocal(pantry, opts));
@@ -191,7 +193,21 @@ function Main() {
               </View>
               <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
 
-              <Section n="I" title="Deine Vorräte" />
+              <View style={s.persons}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.basicsTitle}>WIE VIELE MÄULER?</Text>
+                  <Text style={s.basicsList}>{persons === 1 ? 'Nur ich' : `${persons} Personen essen mit`}</Text>
+                </View>
+                <Pressable style={[s.stepper, persons <= 1 && { opacity: 0.35 }]} disabled={persons <= 1} onPress={() => setPersons((n) => Math.max(1, n - 1))} accessibilityLabel="Eine Person weniger" hitSlop={6}>
+                  <Text style={s.stepperText}>−</Text>
+                </Pressable>
+                <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>{persons}</Text>
+                <Pressable style={[s.stepper, persons >= 8 && { opacity: 0.35 }]} disabled={persons >= 8} onPress={() => setPersons((n) => Math.min(8, n + 1))} accessibilityLabel="Eine Person mehr" hitSlop={6}>
+                  <Text style={s.stepperText}>+</Text>
+                </Pressable>
+              </View>
+
+              <Section n="Erster Gang" title="Die Überlebenden" />
               <View style={s.addRow}>
                 <TextInput
                   style={[s.input, { flex: 1 }]}
@@ -229,8 +245,8 @@ function Main() {
 
           {step === 1 && (
             <>
-              <Section n="II" title="In welche Richtung?" big />
-              <Text style={s.note}>Tipp auf eine Küche, dann geht es weiter.</Text>
+              <Section n="Zweiter Gang" title="Wohin geht die Reise?" big />
+              <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
               <View style={s.list}>
                 {CUISINES.map((c) => (
                   <Pressable
@@ -251,7 +267,7 @@ function Main() {
 
           {step === 2 && (
             <>
-              <Section n="III" title="Wie viel Zeit hast du?" big />
+              <Section n="Dritter Gang" title="Wie groß ist der Hunger?" big />
               <Text style={s.note}>
                 {pantry.length} Zutaten · {cuisineName}
               </Text>
@@ -271,9 +287,9 @@ function Main() {
 
           {step === 3 && (
             <>
-              <Section n="IV" title="Heute auf dem Tisch" big />
+              <Section n="Hauptgang" title="Die Resterampe" big />
               <View style={s.metaBar}>
-                <Text style={s.metaCell}>{pantry.length} Zutaten</Text>
+                <Text style={s.metaCell}>{persons} {persons === 1 ? 'Person' : 'Pers.'}</Text>
                 <View style={s.tocDivider} />
                 <Text style={s.metaCell}>{cuisineName}</Text>
                 <View style={s.tocDivider} />
@@ -347,7 +363,7 @@ function Main() {
 function Section({ n, title, big }: { n: string; title: string; big?: boolean }) {
   return (
     <View style={s.sectionWrap}>
-      <Text style={s.part}>Teil {n}</Text>
+      <Text style={s.part}>{n}</Text>
       <Text style={[s.section, big && s.sectionBig]}>{title.toUpperCase()}</Text>
     </View>
   );
@@ -369,7 +385,7 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
     <View style={s.basics}>
       <Pressable onPress={() => setEditing((e) => !e)} style={s.basicsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }}>
         <View style={{ flex: 1 }}>
-          <Text style={s.basicsTitle}>IMMER IM HAUS</Text>
+          <Text style={s.basicsTitle}>DIE EISERNE RESERVE</Text>
           {!editing && (
             <Text style={s.basicsList} numberOfLines={2}>
               {items.length ? items.join(', ') : 'Nichts, nur Wasser'}
@@ -626,6 +642,10 @@ const s = StyleSheet.create({
   optText: { fontFamily: F.body, fontSize: 15, color: C.ink },
   optTextOn: { color: C.paper },
   basics: { marginTop: 26, borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
+  persons: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22, borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
+  stepper: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  stepperText: { fontFamily: F.body, fontSize: 22, color: C.red, marginTop: -2 },
+  personsNo: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.red, minWidth: 30, textAlign: 'center', paddingTop: 4 },
   basicsHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   basicsTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 24, color: C.ink, paddingTop: 2 },
   basicsList: { fontFamily: F.italic, fontSize: 14, color: C.mut, marginTop: 2 },

@@ -34,7 +34,7 @@ const SCHEMA = {
 const SYSTEM = `Du bist ein kreativer Koch für Resteküche. Der Nutzer hat nur noch wenige, oft kleine Mengen an Vorräten.
 Schlage realistische, alltagstaugliche Gerichte vor, die fast nur mit dem Vorhandenen auskommen.
 Regeln:
-- Nutze die angegebenen Mengen ernst: lieber ein kleines Gericht für 1 Person als ein Rezept, das mehr braucht.
+- Nutze die angegebenen Mengen ernst und plane für die angegebene Personenzahl. Reichen die Reste dafür nicht, mach das Gericht mit Zutaten aus der Grundausstattung sättiger und sag das ehrlich in "why". "portions" nennt die Personenzahl.
 - Pro Rezept höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann. Nenne in "missing" keine Zutat, die schon in "used" steht.
 - Jede Zutat nur einmal nennen.
 - "used" nennt die Vorräte des Nutzers, die das Rezept verwendet. "basics" nennt nur Zutaten aus der Grundausstattung.
@@ -47,6 +47,7 @@ export interface AiRequest {
   pantry: string[];
   cuisine: CuisineKey;
   maxMinutes: number;
+  persons: number;
   /** Grundausstattung, die immer da ist */
   basics: string[];
 }
@@ -64,6 +65,7 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
     `Meine Vorräte: ${req.pantry.join('; ')}.`,
     req.basics.length ? `Grundausstattung (immer da): ${req.basics.join(', ')}, Wasser.` : 'Es gibt keine weiteren Grundzutaten außer Wasser.',
     `Küchenrichtung: ${req.cuisine === 'alle' ? 'beliebig' : cuisineLabel(req.cuisine)}.`,
+    `Es essen ${req.persons} ${req.persons === 1 ? 'Person' : 'Personen'} mit.`,
     req.maxMinutes ? `Maximal ${req.maxMinutes} Minuten Zubereitungszeit.` : '',
     'Schlage 4 Gerichte vor.',
   ]

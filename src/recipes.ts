@@ -164,6 +164,8 @@ export function hasIngredient(pantry: string[], ingredient: string): boolean {
 export interface MatchOptions {
   cuisine: CuisineKey;
   maxMinutes: number; // 0 = egal
+  /** Wie viele Personen mitessen */
+  persons?: number;
   /** Grundausstattung, die immer da ist (z. B. Salz, Öl, Reis) */
   basics: string[];
   limit?: number;
@@ -196,7 +198,7 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       name: r.name,
       cuisine: cuisineLabel(r.cuisine),
       timeMinutes: r.time,
-      portions: '1–2 Portionen',
+      portions: opts.persons ? `für ${opts.persons} ${opts.persons === 1 ? 'Person' : 'Personen'}` : '1–2 Portionen',
       why: missing.length ? `Fast alles da, nur ${cap(missing[0])} fehlt.` : 'Alles Nötige ist da.',
       used: used.map(cap),
       missing: missing.map(cap),
