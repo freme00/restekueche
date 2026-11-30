@@ -10,5 +10,12 @@ test('Wecker-Namen aus dem Schritt', () => {
   assert.equal(timerPurpose('Die Spaghetti in Salzwasser 9 Minuten al dente kochen.', ings, 2), 'Spaghetti al dente kochen');
   assert.equal(timerPurpose('Alles bei mittlerer Hitze 10 Minuten köcheln lassen, dabei umrühren.', [], 4), 'Köcheln lassen');
   assert.equal(timerPurpose('Ohne Zeitangabe.', ings, 5), 'Schritt 5');
+  assert.equal(
+    timerPurpose('Bring in einem großen Topf etwa 2 Liter Wasser mit 1 Esslöffel Salz zum Kochen und gib ca. 300 g Nudeln hinein. Sie brauchen je nach Sorte 8 bis 10 Minuten.', ['Nudeln', 'Salz', 'Wasser'], 1),
+    'Nudeln kochen',
+  );
+  assert.equal(timerPurpose('Alles 25 Minuten im Ofen backen, bis der Käse goldbraun ist.', ['Feta', 'Käse'], 2), 'Im Ofen backen');
+  assert.equal(timerPurpose('Den Reis 15 Minuten quellen lassen.', ['Reis', 'Wasser'], 3), 'Reis quellen lassen');
+  assert.equal(timerPurpose('Nach 10 Minuten die Hähnchenstücke wenden.', ['Hähnchen'], 4), 'Schritt 4');
   assert.equal(minutesIn('5–7 Minuten backen'), 7);
 });
