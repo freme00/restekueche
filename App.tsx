@@ -360,7 +360,7 @@ function Main() {
 
             {step === 3 && (
               <>
-                <Section first n="Hauptgang" title="Die Resterampe" big />
+                <Section first n="Hauptgang" title="Heute gibt's …" big />
                 <View style={s.metaBar}>
                   <Text style={s.metaCell}>
                     {persons} {persons === 1 ? 'Person' : 'Pers.'}
