@@ -85,13 +85,17 @@ function Main() {
   const lay = useLayout();
   const { wide } = lay;
   const midWide = wide && lay.inner < 1000; // schmales Mac-Fenster
-  const stackHero = midWide || lay.width < 360; // Unterzeile unter die Überschrift
   // Startseite: Pfanne und kleine Köchin nebeneinander, gleiche Höhe
   const colW = wide ? Math.min(520, (lay.inner - 64) / 2) : lay.inner;
   const heroH = Math.round(Math.min((wide ? 200 : 180) * lay.hs, colW / 1.58));
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
   const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.5)));
   const [step, setStep] = useState<Step>(0);
+  // Startseite breit: Köchin steht unten links auf der Fußlinie, so groß wie der Platz unter dem Text erlaubt
+  const [viewH, setViewH] = useState(0);
+  const [textH, setTextH] = useState(0);
+  const colMinH = Math.max(0, viewH - 18);
+  const heroWideH = Math.round(Math.max(110, Math.min(290, colW / 1.58, colMinH - textH - 34)));
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [cuisine, setCuisine] = useState<CuisineKey>('alle');
@@ -342,26 +346,33 @@ function Main() {
           </View>
         </View>
 
-        <ScrollView ref={scrollRef} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }, wide && (step === 1 || step === 2) && { justifyContent: 'center', paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} onLayout={(e) => setViewH(e.nativeEvent.layout.height)} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }, wide && (step === 1 || step === 2) && { justifyContent: 'center', paddingBottom: 48 }, wide && step === 0 && { paddingBottom: 0 }]} keyboardShouldPersistTaps="handled">
           <Animated.View style={[CENTER, { opacity: fade, transform: [{ translateX: slide }] }]}>
             {step === 0 && (
               <View style={wide ? s.cols : undefined}>
-                <View style={wide ? s.colLeft : undefined}>
-                <View style={[s.heroArt, wide && { alignItems: 'flex-start', marginHorizontal: 0, marginLeft: -6 }]}>
-                  <HomeHero h={heroH} />
-                </View>
-                <View style={[s.hero, stackHero && { flexDirection: 'column', gap: 4 }]}>
-                  <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 84, lineHeight: 80 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 84 : 104) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 80 : 96) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
+                <View style={wide ? [s.colLeft, { minHeight: colMinH, justifyContent: 'space-between' }] : undefined}>
+                {!wide && (
+                  <View style={s.heroArt}>
+                    <HomeHero h={heroH} />
+                  </View>
+                )}
+                <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)}>
+                  <Text style={[s.kicker, !wide && { marginTop: 14 }]}>Aus Resten wird Lieblingsessen.</Text>
+                  <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
                     {'WAS ISST\nNOCH DA?'}
                   </Text>
-                  <Text style={s.tagline}>{stackHero ? 'Rezepte für die letzten Reste' : 'Rezepte für\ndie letzten\nReste'}</Text>
+                  <Text style={[s.lead, wide && s.leadWide]}>Ein halber Becher Feta, zwei Eier, ein Rest Reis? Schreib’s auf, ich mach was Schönes draus.</Text>
                 </View>
-                <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
+                {wide && (
+                  <View style={[s.heroArt, { alignItems: 'flex-start', marginHorizontal: 0, marginLeft: -6, marginTop: 24 }]}>
+                    <HomeHero h={heroWideH} />
+                  </View>
+                )}
                 </View>
-                <View style={wide ? s.colRight : undefined}>
+                <View style={wide ? [s.colRight, { paddingTop: 0, paddingBottom: 32 }] : undefined}>
 
                 <View onLayout={(e) => (inputY.current = e.nativeEvent.layout.y)}>
-                <Section n="Erster Gang" title="Die letzten Schätze" />
+                <Section n="Erster Gang" title="Die letzten Schätze" left={wide} first={wide} />
                 <View style={s.addRow}>
                   <TextInput
                     style={[s.input, { flex: 1 }]}
@@ -374,12 +385,12 @@ function Main() {
                     returnKeyType="done"
                     submitBehavior="submit"
                   />
-                  <Hov style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen" hoverStyle={s.roundHover}>
+                  <Hov style={s.addBtn} onPress={addItems} accessibilityLabel="Hinzufügen" hoverStyle={{ opacity: 0.82 }}>
                     <Text style={s.addBtnText}>+</Text>
                   </Hov>
                 </View>
-                <View style={s.chips}>
-                  {pantry.length === 0 && <Text style={[s.empty, hint && { color: C.red }]}>{hint ? 'Trag erst mindestens einen Rest ein, dann geht’s weiter.' : 'Dein Körbchen ist noch leer.'}</Text>}
+                <View style={[s.chips, wide && { justifyContent: 'flex-start' }]}>
+                  {pantry.length === 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, hint && { color: C.red }]}>{hint ? 'Trag erst mindestens einen Rest ein, dann geht’s weiter.' : 'Dein Körbchen ist noch leer.'}</Text>}
                   {pantry.map((x, i) => (
                     <PopIn key={x} style={{ maxWidth: '100%' }}>
                       <Hov
@@ -394,21 +405,21 @@ function Main() {
                     </PopIn>
                   ))}
                 </View>
-                {flash.length > 0 && <Text style={[s.empty, { color: C.red }]}>{flash.join(', ')} {flash.length === 1 ? 'liegt' : 'liegen'} schon im Körbchen.</Text>}
+                {flash.length > 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, { color: C.red }]}>{flash.join(', ')} {flash.length === 1 ? 'liegt' : 'liegen'} schon im Körbchen.</Text>}
                 {!!undo && pantry.length === 0 && (
                   <Pressable
                     onPress={() => {
                       setPantry(undo);
                       setUndo(null);
                     }}
-                    style={[s.linkBtn, { alignSelf: 'center' }]}
+                    style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }]}
                     hitSlop={8}
                   >
                     <Text style={s.link}>Rückgängig</Text>
                   </Pressable>
                 )}
                 {pantry.length > 0 && (
-                  <Hov onPress={clearAll} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
+                  <Hov onPress={clearAll} style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
                     <Text style={s.link}>Körbchen leeren</Text>
                   </Hov>
                 )}
@@ -416,7 +427,7 @@ function Main() {
                 <View style={s.persons}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.basicsTitle}>WER ISST MIT?</Text>
-                    <Text style={s.basicsList}>{persons === 1 ? 'Nur ich heute.' : `Wir sind zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst', 'siebt', 'acht'][persons]}.`}</Text>
+                    <Text style={s.basicsList}>{persons === 1 ? 'Nur für mich.' : `Für uns ${['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons]}.`}</Text>
                   </View>
                   <Hov hoverStyle={s.roundHover}
                     style={[s.stepper, persons <= 1 && { opacity: 0.35 }]}
@@ -559,6 +570,8 @@ function Main() {
             >
               <Text style={s.link}>Zurück</Text>
             </Pressable>
+          ) : step === 0 && !pantry.length ? (
+            <Text style={[s.footHint, { flexShrink: 1, textAlign: 'right', marginRight: 16, flex: 1 }]}>Erst einen Rest eintragen</Text>
           ) : (
             <View />
           )}
@@ -571,7 +584,7 @@ function Main() {
                 scrollToInput();
               }}
             >
-              <Text style={s.primaryText}>Weiter</Text>
+              <Text style={s.primaryText}>{lay.width < 420 ? 'Weiter →' : 'Weiter zur Reise →'}</Text>
             </Hov>
           )}
           {step === 3 && !busy && (
@@ -636,13 +649,13 @@ function HomeHero({ h }: { h: number }) {
   );
 }
 
-function Section({ n, title, big, first }: { n: string; title: string; big?: boolean; first?: boolean }) {
+function Section({ n, title, big, first, left }: { n: string; title: string; big?: boolean; first?: boolean; left?: boolean }) {
   const { width, height } = useWindowDimensions();
   const k = Math.max(0.72, fitScale(width, height));
   return (
-    <View style={[s.sectionWrap, first && s.sectionFirst, k < 1 && { marginTop: first ? 14 * k : 30 * k, paddingTop: first ? 4 : 16 * k }]}>
-      <Text style={s.part}>{n}</Text>
-      <Text style={[s.section, big && s.sectionBig, big && k < 1 && { fontSize: Math.round(42 * k), lineHeight: Math.round(44 * k) }]}>{title.toUpperCase()}</Text>
+    <View style={[s.sectionWrap, first && s.sectionFirst, k < 1 && { marginTop: first ? 14 * k : 30 * k, paddingTop: first ? 4 : 16 * k }, left && { alignItems: 'flex-start' }]}>
+      <Text style={[s.part, left && { textAlign: 'left' }]}>{n}</Text>
+      <Text style={[s.section, left && { textAlign: 'left' }, big && s.sectionBig, big && k < 1 && { fontSize: Math.round(42 * k), lineHeight: Math.round(44 * k) }]}>{title.toUpperCase()}</Text>
     </View>
   );
 }
@@ -842,7 +855,7 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
               returnKeyType="done"
               submitBehavior="submit"
             />
-            <Hov style={s.addBtn} onPress={add} accessibilityLabel="Zur Grundausstattung hinzufügen" hoverStyle={s.roundHover}>
+            <Hov style={s.addBtn} onPress={add} accessibilityLabel="Zur Grundausstattung hinzufügen" hoverStyle={{ opacity: 0.82 }}>
               <Text style={s.addBtnText}>+</Text>
             </Hov>
           </View>
@@ -1184,7 +1197,7 @@ const s = StyleSheet.create({
   },
   // Logo: Schreibschrift "Vicky’s" schwingt schräg über die gesperrten Versalien
   logo: { alignItems: 'center', paddingTop: 2, paddingBottom: 4 },
-  logoScript: { fontFamily: F.script, fontSize: 56, lineHeight: 60, color: C.red, transform: [{ rotate: '-6deg' }], marginBottom: -19, marginLeft: -14, marginTop: 4, zIndex: 1 },
+  logoScript: { fontFamily: F.script, fontSize: 56, lineHeight: 60, color: C.red, transform: [{ rotate: '-6deg' }], marginBottom: -14, marginLeft: -14, marginTop: 4, zIndex: 1 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logoRule: { width: 16, height: 1, backgroundColor: C.ink },
   logoCaps: { fontFamily: F.display, fontSize: 19, lineHeight: 22, letterSpacing: 5, color: C.ink, paddingTop: 2, marginRight: -5 },
@@ -1213,6 +1226,9 @@ const s = StyleSheet.create({
     paddingTop: 6,
     flexShrink: 1,
   },
+  kicker: { fontFamily: F.displayItalic, fontSize: 26, lineHeight: 30, color: C.red, marginBottom: 2, paddingTop: 2 },
+  leadWide: { fontSize: 18, lineHeight: 28, maxWidth: 470, marginTop: 18 },
+  footHint: { fontFamily: F.italic, fontSize: 15, color: C.mut },
   tagline: {
     fontFamily: F.display,
     fontSize: 21,
@@ -1258,25 +1274,24 @@ const s = StyleSheet.create({
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   input: {
     fontFamily: F.body,
-    fontSize: 17,
-    borderBottomWidth: HAIRLINE,
-    borderColor: C.line,
+    fontSize: 19,
+    borderBottomWidth: 1.5,
+    borderColor: C.ink,
     paddingHorizontal: 2,
-    height: 48,
+    height: 56,
     color: C.ink,
     backgroundColor: 'transparent',
   },
   addBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 999,
-    borderWidth: HAIRLINE,
-    borderColor: C.red,
+    backgroundColor: C.red,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
   },
-  addBtnText: { color: C.red, fontSize: 24, marginTop: -2 },
+  addBtnText: { color: C.paper, fontSize: 26, marginTop: -2 },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
