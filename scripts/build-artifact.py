@@ -15,7 +15,7 @@ for path in sorted(set(re.findall(r'"(/assets/[^"]+\.ttf)"', js))):
         data = base64.b64encode(open('dist' + path, 'rb').read()).decode()
         js = js.replace('"' + path + '"', '"data:font/ttf;base64,' + data + '"')
 js = js.replace('</script', '<\\/script')
-page = ('<title>Vickys Resteküche</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+page = ('<title>Vicky’s Resteküche</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
         '<style>html,body{height:100%;background:#F7F0DC}body{overflow:hidden}'
         '#root{display:flex;height:100%;flex:1}</style>\n'
         '<div id="root"></div>\n<script>\n' + js + '\n</script>\n')

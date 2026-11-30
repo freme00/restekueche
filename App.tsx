@@ -26,7 +26,8 @@ import { CookMode } from './src/CookMode';
 import { DishArt } from './src/DishArt';
 import { KitchenScene } from './src/KitchenScene';
 import { Vignette } from './src/Vignette';
-import { HeroIllustration, PlateIllustration } from './src/Illustration';
+import Svg, { Path } from 'react-native-svg';
+import { PlateIllustration } from './src/Illustration';
 import { EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, matchLocal, normalize, Suggestion } from './src/recipes';
@@ -86,7 +87,7 @@ function Main() {
   const stackHero = midWide || lay.width < 360; // Unterzeile unter die Überschrift
   // Startseite: Pfanne und kleine Köchin nebeneinander, gleiche Höhe
   const colW = wide ? Math.min(520, (lay.inner - 64) / 2) : lay.inner;
-  const heroH = Math.round(Math.min(150 * lay.hs, (colW - 14 + 20) / 4.01));
+  const heroH = Math.round(Math.min((wide ? 200 : 180) * lay.hs, colW / 1.58));
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
   const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.5)));
   const [step, setStep] = useState<Step>(0);
@@ -274,8 +275,8 @@ function Main() {
           <View style={CENTER}>
           <View style={s.tocBar}>
             <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn} accessibilityLabel="Zum Anfang">
-              <View style={s.logo} accessibilityLabel="Vickys Resteküche">
-                <Text style={s.logoScript}>Vickys</Text>
+              <View style={s.logo} accessibilityLabel="Vicky’s Resteküche">
+                <Text style={s.logoScript}>Vicky’s</Text>
                 <View style={s.logoRow}>
                   <View style={s.logoRule} />
                   <Text style={s.logoCaps}>RESTEKÜCHE</Text>
@@ -342,13 +343,8 @@ function Main() {
             {step === 0 && (
               <View style={wide ? s.cols : undefined}>
                 <View style={wide ? s.colLeft : undefined}>
-                <View style={[s.heroArt, { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 14 }]}>
-                  <HoverShift rotate={-2} scale={1.03}>
-                    <HeroIllustration width={Math.round(heroH * 2.43)} height={heroH} />
-                  </HoverShift>
-                  <View style={{ opacity: 0.92 }}>
-                    <KitchenScene mini width={Math.round(heroH * 1.58)} />
-                  </View>
+                <View style={[s.heroArt, wide && { alignItems: 'flex-start', marginHorizontal: 0, marginLeft: -6 }]}>
+                  <HomeHero h={heroH} />
                 </View>
                 <View style={[s.hero, stackHero && { flexDirection: 'column', gap: 4 }]}>
                   <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 84, lineHeight: 80 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 84 : 104) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 80 : 96) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
@@ -596,6 +592,43 @@ function Main() {
         }}
       />
     </SafeAreaView>
+  );
+}
+
+/** Titelbild der Startseite: die Köchin in einem Rundbogen, wie eine Vignette im Kochbuch. */
+function HomeHero({ h }: { h: number }) {
+  const w = Math.round(h * 1.58); // Seitenverhältnis der kleinen Küchenszene
+  const aw = Math.round(w * 0.6);
+  const ah = Math.round(h * 0.98);
+  const r = aw / 2;
+  const T = 10; // Platz über dem Bogen für die Rahmenlinie
+  const H = h + T;
+  return (
+    <HoverShift rotate={-1} scale={1.02}>
+      <View style={{ width: w, height: H }}>
+        <Svg width={w} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+          {/* Rundbogen als Rahmen: rosa Fläche, feine rote Linie etwas außen */}
+          <Path d={`M${(w - aw) / 2} ${ah + T} L${(w - aw) / 2} ${r + T} A${r} ${r} 0 0 1 ${(w + aw) / 2} ${r + T} L${(w + aw) / 2} ${ah + T} Z`} fill="#F4D6C8" />
+          <Path
+            d={`M${(w - aw) / 2 - 7} ${ah + T} L${(w - aw) / 2 - 7} ${r + T} A${r + 7} ${r + 7} 0 0 1 ${(w + aw) / 2 + 7} ${r + T} L${(w + aw) / 2 + 7} ${ah + T}`}
+            stroke={C.red}
+            strokeWidth={1}
+            fill="none"
+          />
+          {/* kleine Funkel-Sternchen */}
+          {[
+            [(w - aw) / 2 - 22, T + h * 0.28, 5],
+            [(w + aw) / 2 + 20, T + h * 0.18, 4],
+            [(w + aw) / 2 + 30, T + h * 0.42, 3],
+          ].map(([x, y, k], i) => (
+            <Path key={i} d={`M${x} ${y - k} Q${x} ${y} ${x + k} ${y} Q${x} ${y} ${x} ${y + k} Q${x} ${y} ${x - k} ${y} Q${x} ${y} ${x} ${y - k} Z`} fill={C.red} />
+          ))}
+        </Svg>
+        <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
+          <KitchenScene mini width={w} />
+        </View>
+      </View>
+    </HoverShift>
   );
 }
 
@@ -1106,7 +1139,7 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
     paddingTop: 4,
   },
-  // Logo: Schreibschrift "Vickys" schwingt schräg über die gesperrten Versalien
+  // Logo: Schreibschrift "Vicky’s" schwingt schräg über die gesperrten Versalien
   logo: { alignItems: 'center', paddingTop: 2, paddingBottom: 4 },
   logoScript: { fontFamily: F.script, fontSize: 56, lineHeight: 60, color: C.red, transform: [{ rotate: '-6deg' }], marginBottom: -19, marginLeft: -14, marginTop: 4, zIndex: 1 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

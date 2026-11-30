@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { DishArt } from './DishArt';
+import { Seal } from './Seal';
 import { PlateIllustration } from './Illustration';
 import { EASE, Hov, ND, reduceMotion } from './motion';
 import type { Suggestion } from './recipes';
@@ -178,6 +179,9 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     <View style={[StyleSheet.absoluteFill, s.wrap]}>
       {/* Kopf: Titel, Fortschritt, Schließen */}
       <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
+        <View style={{ transform: [{ rotate: '-10deg' }] }}>
+          <Seal size={wide ? 58 : 46} />
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={s.kicker}>KOCHMODUS</Text>
           <Text style={s.title} numberOfLines={1}>
@@ -321,6 +325,9 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   </View>
                   <Text style={s.done}>Guten Appetit!</Text>
                   <Text style={s.sub}>Hmm, das duftet schon. Lass es dir schmecken!</Text>
+                  <View style={{ marginTop: 22, transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
+                    <Seal size={wide ? 120 : 96} />
+                  </View>
                 </>
               )}
             </View>
