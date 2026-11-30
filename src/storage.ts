@@ -14,6 +14,10 @@ export interface SavedState {
   persons?: number;
   /** Grundausstattung; fehlt in alten Speicherständen */
   basics?: string[];
+  /** zuletzt offener Schritt und Vorschläge, damit Neuladen nichts verliert */
+  step?: number;
+  results?: unknown[];
+  note?: string;
   /** alt: nur noch zum Übernehmen alter Speicherstände */
   basicsAvailable?: boolean;
 }

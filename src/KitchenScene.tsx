@@ -14,6 +14,7 @@ const thin = { ...line, strokeWidth: 1.1 };
 const CREAM = '#FFFDF5';
 const HAIR = '#5E4331';
 const HAIR_DARK = '#3A2A1F';
+const HAIR_LIGHT = '#D8B676'; // minimale blonde Strähnchen
 const SKIN = '#B98760';
 const SHIRT = '#F4F1EA';
 const STRIPE = '#1F1B17';
@@ -150,12 +151,14 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       <Animated.View style={[full, headTf]} pointerEvents="none">
         <Layer w={w} h={h}>
           <Path
-            d="M92 38 Q84 30 90 22 Q92 12 104 13 Q112 7 121 13 Q132 15 130 26 Q137 34 131 44 Q137 54 130 62 Q132 72 122 74 Q114 78 108 72 Q100 78 93 74 Q83 72 86 62 Q78 52 86 44 Q82 40 92 38 Z"
+            d="M95 35 Q93 23 104 20 Q110 17 116 20 Q126 23 124 35 Q129 43 126 51 Q130 59 126 67 Q123 74 116 72 Q112 75 108 71 Q104 75 100 72 Q93 74 90 67 Q86 59 90 51 Q87 43 95 35 Z"
             fill={HAIR}
           />
-          <Path d="M90 28 q-4 6 0 12 q-5 6 -1 12 q-4 6 1 12 M129 28 q4 6 0 12 q5 6 1 12 q4 6 -1 12" stroke={HAIR_DARK} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+          <Path d="M94 34 q-3 5 0 10 q-3 5 0 10 q-3 5 0 10 M122 34 q3 5 0 10 q3 5 0 10 q3 5 0 10" stroke={HAIR_DARK} strokeWidth={1.2} fill="none" strokeLinecap="round" />
           <Path d="M95 66 q-2 4 1 8 M123 66 q2 4 -1 8 M100 70 q0 3 2 5 M117 70 q0 3 -2 5" stroke={HAIR_DARK} strokeWidth={1.1} fill="none" strokeLinecap="round" />
-          <Path d="M86 46 q3 4 0 8 q-3 4 0 8 M133 44 q-3 4 0 8 q3 4 0 8 M96 18 q4 -4 9 -3 M113 13 q6 0 9 5 M124 20 q5 3 5 9" stroke={HAIR_DARK} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+          <Path d="M90 50 q2 4 0 8 M126 50 q-2 4 0 8 M100 22 q4 -3 8 -2 M113 21 q5 1 7 5" stroke={HAIR_DARK} strokeWidth={1} fill="none" strokeLinecap="round" />
+          {/* feine blonde Strähnchen */}
+          <Path d="M91.5 46 q-2 5 0 10 q-2 5 0.5 9 M124.5 44 q2 5 0 10 q2 5 -0.5 9 M104 21.5 q3 -1.5 6 -1" stroke={HAIR_LIGHT} strokeWidth={0.9} fill="none" strokeLinecap="round" />
         </Layer>
       </Animated.View>
 
@@ -258,6 +261,7 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
           <Path d="M98 47 Q95 54 97 60 Q94 56 94 50 Z M119 46 Q122 53 120 60 Q123 55 123 49 Z" fill={HAIR} />
           <Path d="M112 31 Q120 31 121 40 Q122 46 118 50 Q119 42 115 37 Q113 34 109 33 Z" fill={HAIR} />
           <Path d="M114 33 q5 3 5 10 M111 32 q-6 0 -9 5" stroke={HAIR_DARK} strokeWidth={1} fill="none" strokeLinecap="round" />
+          <Path d="M101 27 q5 -3 11 -1 M97 38 q-1 4 0.5 8 M120.5 36 q1 4 -0.5 8" stroke={HAIR_LIGHT} strokeWidth={0.9} fill="none" strokeLinecap="round" />
         </Layer>
       </Animated.View>
 

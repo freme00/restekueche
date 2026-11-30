@@ -13,18 +13,63 @@ import { C, F, HAIRLINE } from './theme';
  */
 export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => void }) {
   const [page, setPage] = useState(0);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 860;
   const steps = r?.steps ?? [];
   const last = steps.length + 1;
   const pageRef = useRef(0);
-  pageRef.current = page;
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (r) setPage(0);
+    if (r) {
+      setPage(0);
+      pageRef.current = 0;
+    }
   }, [r]);
+
+  // Bildschirm bleibt an, solange der Kochmodus offen ist (Safari ab 16.4, Chrome)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !r) return;
+    const nav: any = typeof navigator !== 'undefined' ? navigator : null;
+    if (!nav?.wakeLock?.request) return;
+    let lock: any = null;
+    let alive = true;
+    const ask = () =>
+      nav.wakeLock
+        .request('screen')
+        .then((l: any) => (alive ? (lock = l) : l.release()))
+        .catch(() => {});
+    const onVis = () => document.visibilityState === 'visible' && ask();
+    ask();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVis);
+      lock?.release?.().catch?.(() => {});
+    };
+  }, [r]);
+
+  // Küchenwecker: erkennt "8 Minuten" im Schritt
+  const [timer, setTimer] = useState<{ step: number; end: number; total: number } | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!timer) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [timer]);
+  useEffect(() => {
+    if (!r) setTimer(null);
+  }, [r]);
+  const left = timer ? Math.max(0, Math.ceil((timer.end - now) / 1000)) : 0;
+  const ring = useRef(false);
+  useEffect(() => {
+    if (timer && left === 0 && !ring.current) {
+      ring.current = true;
+      beep();
+    }
+    if (left > 0) ring.current = false;
+  }, [timer, left]);
 
   function go(next: number) {
     const cur = pageRef.current;
@@ -33,6 +78,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
       return;
     }
     const dir = next > cur ? 1 : -1;
+    pageRef.current = next; // sofort merken, damit schnelles Doppeltippen keinen Schritt verschluckt
     if (reduceMotion()) {
       x.setValue(0);
       setPage(next);
@@ -85,24 +131,47 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   }, [r, onClose]);
 
   if (!r) return null;
-  const ingredients = [...r.used, ...r.missing, ...r.basics];
-  const textSize = wide ? 40 : steps[page - 1] && steps[page - 1].length > 140 ? 24 : 28;
+  const ingredients = [
+    ...r.used.map((x) => ({ x, kind: 'da' as const })),
+    ...r.missing.map((x) => ({ x, kind: 'fehlt' as const })),
+    ...r.basics.map((x) => ({ x, kind: 'basis' as const })),
+  ];
+  const stepText = steps[page - 1] ?? '';
+  const len = stepText.length;
+  // lange Schritte bekommen kleinere Schrift, damit alles ohne Scrollen passt
+  const small = height < 720; // kleines Fenster oder kleines iPhone
+  const textSize = wide ? (len > 240 ? 28 : len > 140 ? 32 : 40) : len > 240 ? (small ? 18 : 20) : len > 140 ? (small ? 21 : 23) : small ? 24 : 28;
+  const noSize = len > 140 ? (wide ? 110 : small ? 60 : 84) : wide ? (small ? 150 : 200) : small ? 100 : 140;
+  const mins = minutesIn(stepText);
+  // Zutaten, die in diesem Schritt vorkommen, als kleine Pillen darunter
+  const inStep = ingredients.filter((it) => mentions(stepText, it.x));
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 
   return (
     <View style={[StyleSheet.absoluteFill, s.wrap]}>
       {/* Kopf: Titel, Fortschritt, Schließen */}
-      <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }]}>
+      <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         <View style={{ flex: 1 }}>
           <Text style={s.kicker}>KOCHMODUS</Text>
           <Text style={s.title} numberOfLines={1}>
             {r.name.toUpperCase()}
           </Text>
         </View>
+        {timer && (
+          <Hov
+            onPress={() => (left === 0 ? setTimer(null) : go(timer.step))}
+            style={[s.timerChip, left === 0 && { backgroundColor: C.red }]}
+            hoverStyle={{ opacity: 0.85 }}
+            accessibilityLabel={left === 0 ? 'Wecker abstellen' : `Wecker für Schritt ${timer.step}, noch ${mmss}`}
+          >
+            <Text style={[s.timerChipText, left === 0 && { color: C.paper }]}>{left === 0 ? 'Zeit ist um! ✓' : `⏱ ${mmss}`}</Text>
+          </Hov>
+        )}
         <Hov onPress={onClose} hitSlop={10} style={s.close} accessibilityLabel="Kochmodus beenden" hoverStyle={{ backgroundColor: C.pink }}>
           <Text style={s.closeX}>×</Text>
         </Hov>
       </View>
-      <View style={[s.bar, { marginHorizontal: wide ? 48 : 22 }]}>
+      <View style={[s.bar, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         {Array.from({ length: last + 1 }, (_, i) => (
           <Pressable key={i} onPress={() => go(i)} style={s.barHit} accessibilityLabel={i === 0 ? 'Vorbereitung' : i === last ? 'Fertig' : `Schritt ${i}`}>
             <View style={[s.barSeg, i <= page && { backgroundColor: C.red }]} />
@@ -121,8 +190,11 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   <Text style={s.sub}>Leg dir das hier zurecht, dann geht’s los.</Text>
                   <View style={s.ingWrap}>
                     {ingredients.map((it, i) => (
-                      <View key={it + i} style={s.ing}>
-                        <Text style={s.ingText}>{it}</Text>
+                      <View key={it.x + i} style={[s.ing, it.kind === 'fehlt' && s.ingMissing, it.kind === 'basis' && s.ingBasic]}>
+                        <Text style={[s.ingText, it.kind === 'fehlt' && { color: C.red }]}>
+                          {it.x}
+                          {it.kind === 'fehlt' ? ' · fehlt' : ''}
+                        </Text>
                       </View>
                     ))}
                   </View>
@@ -130,11 +202,35 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
               )}
               {page > 0 && page < last && (
                 <>
-                  <Text style={[s.stepNo, wide && { fontSize: 200, lineHeight: 190 }]}>{page}</Text>
+                  <Text style={[s.stepNo, { fontSize: noSize, lineHeight: noSize * 0.96 }]}>{page}</Text>
                   <Text style={s.of}>
                     SCHRITT {page} VON {steps.length}
                   </Text>
-                  <Text style={[s.stepText, { fontSize: textSize, lineHeight: Math.round(textSize * 1.4) }]}>{steps[page - 1]}</Text>
+                  <Text style={[s.stepText, { fontSize: textSize, lineHeight: Math.round(textSize * 1.4) }]}>{stepText}</Text>
+                  {inStep.length > 0 && (
+                    <View style={[s.ingWrap, { marginTop: 18 }]}>
+                      {inStep.map((it, i) => (
+                        <View key={it.x + i} style={[s.ingSmall, it.kind === 'fehlt' && s.ingMissing, it.kind === 'basis' && s.ingBasic]}>
+                          <Text style={[s.ingSmallText, it.kind === 'fehlt' && { color: C.red }]}>{it.x}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                  {!!mins && (!timer || timer.step !== page) && (
+                    <Hov
+                      onPress={() => setTimer({ step: page, end: Date.now() + mins * 60000, total: mins })}
+                      style={s.timerBtn}
+                      hoverStyle={{ backgroundColor: C.pink }}
+                      accessibilityLabel={`Wecker auf ${mins} Minuten stellen`}
+                    >
+                      <Text style={s.timerBtnText}>⏱ Wecker auf {mins} Min. stellen</Text>
+                    </Hov>
+                  )}
+                  {!!timer && timer.step === page && (
+                    <Hov onPress={() => setTimer(null)} style={[s.timerBtn, left === 0 && { backgroundColor: C.red, borderColor: C.red }]} hoverStyle={{ opacity: 0.85 }} accessibilityLabel="Wecker abstellen">
+                      <Text style={[s.timerBtnText, { fontSize: 22 }, left === 0 && { color: C.paper }]}>{left === 0 ? 'Zeit ist um! Abstellen ✓' : `⏱ ${mmss}  ·  abbrechen`}</Text>
+                    </Hov>
+                  )}
                 </>
               )}
               {page === last && (
@@ -151,15 +247,15 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
         </Animated.View>
       </View>
 
-      <View style={[s.foot, { paddingHorizontal: wide ? 48 : 22 }]}>
+      <View style={[s.foot, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         {page > 0 ? (
-          <Hov onPress={() => go(page - 1)} style={s.backBtn} hoverStyle={{ backgroundColor: '#F3E3CC' }} accessibilityLabel="Vorheriger Schritt">
+          <Hov onPress={() => go(page - 1)} style={s.backBtn} hoverStyle={{ backgroundColor: C.pink }} accessibilityLabel="Vorheriger Schritt">
             <Text style={s.backText}>← Zurück</Text>
           </Hov>
         ) : (
           <View />
         )}
-        {wide && page > 0 && page < last && <Text style={s.hint}>Tipp: Pfeiltasten oder Leertaste</Text>}
+        {wide && page > 0 && page < last && <Text style={s.hint}>Pfeiltasten oder Leertaste blättern · Esc beendet</Text>}
         {page < last ? (
           <Hov onPress={() => go(page + 1)} style={s.nextBtn} hoverStyle={s.nextHover} accessibilityLabel="Nächster Schritt">
             <Text style={s.nextText}>{page === 0 ? 'Los geht’s →' : page === steps.length ? 'Fertig →' : 'Weiter →'}</Text>
@@ -174,25 +270,34 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   );
 }
 
+const BOX = { width: '100%' as const, maxWidth: 1256, alignSelf: 'center' as const };
 const WEB_NOSELECT: any = Platform.OS === 'web' ? { userSelect: 'none', cursor: 'grab' } : null;
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg },
-  head: { flexDirection: 'row', alignItems: 'center', paddingTop: 18, paddingBottom: 10, gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', paddingTop: 18, paddingBottom: 0, gap: 12 },
   kicker: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2.5, color: C.red },
   title: { fontFamily: F.display, fontSize: 28, lineHeight: 32, color: C.ink, paddingTop: 2 },
   close: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
   closeX: { fontSize: 26, color: C.red, marginTop: -3 },
   bar: { flexDirection: 'row', gap: 6 },
-  barHit: { flex: 1, paddingVertical: 8 },
+  barHit: { flex: 1, paddingVertical: 18 },
   barSeg: { height: 4, borderRadius: 2, backgroundColor: '#E6D9BD' },
   page: { flexGrow: 1, justifyContent: 'center', paddingVertical: 28 },
   inner: { width: '100%', alignSelf: 'center', alignItems: 'center' },
   big: { fontFamily: F.display, fontSize: 56, lineHeight: 56, color: C.red, marginTop: 18, paddingTop: 6, textAlign: 'center' },
   sub: { fontFamily: F.italic, fontSize: 17, color: C.mut, marginTop: 8, textAlign: 'center' },
   ingWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 22 },
-  ing: { backgroundColor: C.pink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-  ingText: { fontFamily: F.body, fontSize: 17, color: C.ink },
+  ing: { backgroundColor: C.pink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, maxWidth: '100%', borderWidth: 1.5, borderColor: C.pink },
+  ingSmall: { backgroundColor: C.pink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, maxWidth: '100%', borderWidth: 1.5, borderColor: C.pink },
+  ingSmallText: { fontFamily: F.body, fontSize: 14, color: C.ink },
+  ingMissing: { backgroundColor: 'transparent', borderColor: C.red, borderStyle: 'dashed' },
+  ingBasic: { backgroundColor: '#EFE3C8', borderColor: '#EFE3C8' },
+  timerBtn: { marginTop: 22, borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 20, minHeight: 48, justifyContent: 'center' },
+  timerBtnText: { fontFamily: F.semibold, fontSize: 16, color: C.red, textAlign: 'center' },
+  timerChip: { backgroundColor: C.pink, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
+  timerChipText: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  ingText: { fontFamily: F.body, fontSize: 17, color: C.ink, textAlign: 'center' },
   stepNo: { fontFamily: F.display, fontSize: 140, lineHeight: 136, color: C.red, paddingTop: 10 },
   of: { fontFamily: F.semibold, fontSize: 12, letterSpacing: 3, color: C.mut, marginTop: 4 },
   stepText: { fontFamily: F.body, color: C.ink, textAlign: 'center', marginTop: 26 },
@@ -206,10 +311,51 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 76,
   },
-  backBtn: { minHeight: 52, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 2 },
+  backBtn: { minHeight: 52, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 2, borderWidth: 1.5, borderColor: C.red },
   backText: { fontFamily: F.semibold, fontSize: 16, color: C.red },
-  hint: { fontFamily: F.italic, fontSize: 13, color: C.mut },
+  hint: { fontFamily: F.italic, fontSize: 15, color: C.ink, opacity: 0.7 },
   nextBtn: { backgroundColor: C.red, borderRadius: 2, minHeight: 52, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
   nextHover: { backgroundColor: '#B82E22', transform: [{ translateY: -2 }] },
   nextText: { fontFamily: F.display, color: C.paper, fontSize: 26, letterSpacing: 0.5 },
 });
+
+/** Findet "8 Minuten", "8 Min." oder "8-10 Minuten" (nimmt die größere Zahl). */
+export function minutesIn(t: string): number {
+  const m = t.match(/(\d+)(?:\s*(?:-|–|bis)\s*(\d+))?\s*(?:Minuten|Minute|Min\.?)(?![a-zäöü])/i);
+  if (!m) return 0;
+  const n = Number(m[2] ?? m[1]);
+  return n > 0 && n <= 180 ? n : 0;
+}
+
+/** Kurzer Gong im Browser, wenn der Wecker abläuft. */
+function beep() {
+  if (Platform.OS !== 'web') return;
+  try {
+    const A: any = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!A) return;
+    const ctx = new A();
+    [0, 0.35, 0.7].forEach((t) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.32);
+    });
+  } catch {}
+}
+
+/** Kommt die Zutat im Schritt vor? Vergleicht Wortanfänge, z. B. "Eier" in "die Eier verquirlen", "Zucchini" in "Zucchinischeiben". */
+export function mentions(step: string, ingredient: string): boolean {
+  const t = step.toLowerCase();
+  const words = ingredient
+    .toLowerCase()
+    .replace(/^(\d+[.,]?\d*\s*(g|kg|ml|l|el|tl|stück|stk\.?)?\s*)|^(eine?|halbe?|ein paar|etwas)\s+/g, '')
+    .split(/[\s,/-]+/)
+    .filter((w) => w.length >= 2);
+  const tokens = t.split(/[^a-zäöüß]+/);
+  return words.some((w) => (w.length <= 3 ? tokens.some((x) => x.startsWith(w)) : t.includes(w.slice(0, Math.max(4, w.length - 2)))));
+}
