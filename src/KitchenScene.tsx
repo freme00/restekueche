@@ -317,8 +317,10 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
           <Path d="M97 47 Q95.4 36 100 31.4 Q104 28 108 28 Q112 28 116 31.4 Q120.6 36 119 47 Q118 41 114.6 37.6 Q111 36 108 36.6 Q104.6 36 101.4 37.6 Q98 41 97 47 Z" fill={HAIR} />
           <Path d="M101 33.6 Q105 30.2 110.4 30.4 Q106.2 31.6 102.8 34.6 Z" fill={HAIR_LIGHT} opacity={0.55} />
           {/* zwei sanfte Strähnen, die das Gesicht umrahmen */}
-          <Path d="M98.8 38 Q95 44 96.6 50 Q97.2 53 95.8 55.6 Q99.2 52.6 98.8 48 Q98.4 43 100.6 39.4 Z" fill={HAIR} />
-          <Path d="M117.2 38 Q121 44 119.4 50 Q118.8 53 120.2 55.6 Q116.8 52.6 117.2 48 Q117.6 43 115.4 39.4 Z" fill={HAIR} />
+          <Path d="M99.6 37.6 Q95.4 40.2 97.6 43.2 Q99.8 46 96.8 48.6 Q94.2 51 96.9 53.4 Q98.6 55 96.6 56.8" stroke={HAIR} strokeWidth={2} fill="none" strokeLinecap="round" />
+          <Path d="M100.4 39 Q98.4 41.2 99.6 43.6 Q100.6 45.6 99 47.4" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+          <Path d="M116.4 37.6 Q120.6 40.2 118.4 43.2 Q116.2 46 119.2 48.6 Q121.8 51 119.1 53.4 Q117.4 55 119.4 56.8" stroke={HAIR} strokeWidth={2} fill="none" strokeLinecap="round" />
+          <Path d="M115.6 39 Q117.6 41.2 116.4 43.6 Q115.4 45.6 117 47.4" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
         </Layer>
       </Animated.View>
 
