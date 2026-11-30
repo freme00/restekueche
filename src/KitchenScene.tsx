@@ -242,7 +242,7 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         </Animated.View>
       ))}
 
-      {/* Kopf mit Lockenmähne und Haarschleife, wiegt sich leicht */}
+      {/* Kopf mit Lockenmähne und silbernen Ohrringen, wiegt sich leicht */}
       <Animated.View style={[full, { transformOrigin: `${108 * k}px ${58 * k}px`, transform: [{ rotate: headRot }] }]} pointerEvents="none">
         {/* Locken am Hinterkopf schwingen gegenläufig mit */}
         <Animated.View style={[full, { transformOrigin: `${108 * k}px ${36 * k}px`, transform: [{ rotate: curlSwing }] }]}>
@@ -270,17 +270,17 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
               [112, 32.5, 3.4],
             ] as const
           ).map(([x, y, r]) => Curl(x, y, r))}
-          {/* Schleife im Haar */}
-          <Path d="M118 26 L124 21 L125 29 Z M118 26 L112 21 L113 29 Z" {...thin} fill={C.red} />
-          <Circle cx="118.5" cy="25.5" r="1.6" fill={C.red} />
-          <Circle cx="118.5" cy="25.5" r="1.6" {...thin} />
           {/* Nase, Mund, Wangen, Ohrringe */}
           <Path d="M108 46 q-1.2 2 0.6 2.4" {...thin} />
           <Path d="M104.5 51 Q108 54 111.5 51" stroke={C.red} strokeWidth={1.4} fill="none" strokeLinecap="round" />
           <Circle cx="101" cy="49" r="2.3" fill={C.pink} />
           <Circle cx="115" cy="49" r="2.3" fill={C.pink} />
-          <Circle cx="97.5" cy="50" r="1.1" fill={C.red} />
-          <Circle cx="118.5" cy="50" r="1.1" fill={C.red} />
+          <Circle cx="97.5" cy="50.5" r="1.4" fill="#C9CDD3" />
+          <Circle cx="97.5" cy="50.5" r="1.4" {...thin} strokeWidth={0.7} />
+          <Circle cx="97.1" cy="50.1" r="0.4" fill="#FFFFFF" />
+          <Circle cx="118.5" cy="50.5" r="1.4" fill="#C9CDD3" />
+          <Circle cx="118.5" cy="50.5" r="1.4" {...thin} strokeWidth={0.7} />
+          <Circle cx="118.1" cy="50.1" r="0.4" fill="#FFFFFF" />
         </Layer>
         {/* Augen mit Wimpern, blinzeln ab und zu */}
         <Animated.View style={[full, { transformOrigin: `${108 * k}px ${44.5 * k}px`, transform: [{ scaleY: blink }] }]}>
