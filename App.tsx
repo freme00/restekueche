@@ -337,9 +337,7 @@ function Main() {
                 </View>
                 <View style={[s.hero, stackHero && { flexDirection: 'column', gap: 4 }]}>
                   <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 84, lineHeight: 80 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 84 : 104) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 80 : 96) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
-                    {'WAS IS'}
-                    <Text style={{ color: C.ink }}>(S)</Text>
-                    {'T\nNOCH DA?'}
+                    {'WAS ISST\nNOCH DA?'}
                   </Text>
                   <Text style={s.tagline}>{stackHero ? 'Rezepte für die letzten Reste' : 'Rezepte für\ndie letzten\nReste'}</Text>
                 </View>
