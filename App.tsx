@@ -41,7 +41,7 @@ const TIMES = [
   { v: 0, l: 'Sonntagstopf', d: 'darf ruhig länger blubbern' },
 ];
 
-const STEPS = ['Reste', 'Lust', 'Hunger'];
+const STEPS = ['Reste', 'Laune', 'Hunger'];
 type Step = 0 | 1 | 2 | 3; // 3 = Ergebnisse
 
 export default function App() {
@@ -471,7 +471,7 @@ function Main() {
 
             {step === 1 && (
               <>
-                <Section first n="Zweiter Gang" title="Worauf hast du Lust?" big />
+                <Section first n="Zweiter Gang" title="Wonach ist dir heute?" big />
                 <Text style={s.note}>Du wählst, ich koch’s dir.</Text>
                 <View style={[s.list, wide && s.listWide]}>
                   {CUISINES.map((c) => (
