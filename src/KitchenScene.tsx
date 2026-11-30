@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { ND, reduceMotion } from './motion';
 import { C } from './theme';
 
@@ -36,11 +36,35 @@ const TILE = '#E8DDC2';
 // Möhre wird wirklich geschnitten: sie wird Stück für Stück unter das Messer geschoben,
 // bei jedem Schnitt fällt eine Scheibe ab und wandert auf ein Häufchen, die Möhre wird kürzer.
 const CUT_X = 137; // Schnittlinie unter der Messerklinge
-const SLICE = 4; // Dicke einer Scheibe
-const MAX_CUTS = 5; // danach kommt eine neue Möhre
-const CARROT_TOP = 58; // Ansatz des Grüns (in Möhren-Koordinaten)
+const SLICE = 2.5; // Dicke einer Scheibe
+const MAX_CUTS = 3; // danach kommt eine neue Möhre
+const CARROT_TOP = 115; // Ansatz des Grüns (in Möhren-Koordinaten): Möhre etwa so lang wie Hand plus halber Unterarm
 const CARROT_Y = 100;
-const carrotR = (u: number) => 4 - ((u - CARROT_TOP) / (CUT_X - CARROT_TOP)) * 1.6; // wird zur Spitze hin dünner
+const carrotR = (u: number) => 2.5 - ((u - CARROT_TOP) / (CUT_X - CARROT_TOP)) * 0.8; // wird zur Spitze hin dünner
+// Stellen rund um den Kopf, an denen das Herzchen auf der Startseite erscheint
+const HEART_SPOTS = [
+  [87, 27],
+  [130, 25],
+  [93, 13],
+  [124, 11],
+  [85, 39],
+  [132, 38],
+];
+// Gedankenwolke ums Herzchen: Bögen (dx, dy, r) um die Mitte, dazu zwei Pünktchen Richtung Kopf
+const CLOUD = [[0, 0, 4.6], [-5, 0.3, 3.4], [5, 0.3, 3.4], [-2.4, -3, 3.6], [2.6, -3, 3.6], [-2.2, 3, 3.3], [2.4, 3, 3.3]];
+function ThoughtCloud({ x, y }: { x: number; y: number }) {
+  const dx = 108 - x, dy = 50 - y, l = Math.hypot(dx, dy) || 1;
+  const dots = [[9.6, 1.5], [13.4, 0.95]].map(([d, r]) => [x + (dx / l) * d, y + (dy / l) * d, r]);
+  const all = [...CLOUD.map(([a, b, r]) => [x + a, y + b, r]), ...dots];
+  return (
+    <>
+      {all.map(([cx, cy, r], i) => <Circle key={'s' + i} cx={cx + 0.9} cy={cy + 0.9} r={r + 0.35} fill={C.pink} />)}
+      {all.map(([cx, cy, r], i) => <Circle key={'o' + i} cx={cx} cy={cy} r={r + 0.35} fill={C.ink} />)}
+      {all.map(([cx, cy, r], i) => <Circle key={'f' + i} cx={cx} cy={cy} r={r} fill={C.paper} />)}
+      <Path d={`M${x} ${y + 2.6} c-3.5 -2.7 -3 -5.4 -1.2 -5.4 q1.2 0 1.2 1.35 q0 -1.35 1.2 -1.35 c1.8 0 2.3 2.7 -1.2 5.4 z`} fill={C.red} />
+    </>
+  );
+}
 const PILE = [
   { x: 158, y: 102 },
   { x: 164.5, y: 102 },
@@ -76,6 +100,15 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const sway = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
   const page = useRef(new Animated.Value(0)).current; // Seite umblättern (nur Startseite)
+  // Herz erscheint jedes Mal an einer anderen Stelle rund um den Kopf
+  const [heartAt, setHeartAt] = useState(0);
+  useEffect(() => {
+    if (!mini) return;
+    const id = heart.addListener(({ value }) => {
+      if (value === 0) setHeartAt((i) => (i + 1 + Math.floor(Math.random() * (HEART_SPOTS.length - 1))) % HEART_SPOTS.length);
+    });
+    return () => heart.removeListener(id);
+  }, [heart, mini]);
   const look = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(look, { toValue: talking ? 1 : 0, duration: talking ? 380 : 520, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start();
@@ -142,8 +175,11 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
           Animated.delay(1800),
           Animated.timing(page, { toValue: 1, duration: 760, easing: ease, useNativeDriver: ND }),
           Animated.timing(page, { toValue: 0, duration: 0, useNativeDriver: ND }),
-          Animated.delay(500),
-          Animated.timing(heart, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
+          Animated.delay(300),
+          // Herz ploppt auf, bleibt kurz stehen, schwebt dann zügig nach oben und verblasst
+          Animated.timing(heart, { toValue: 1, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: ND }),
+          Animated.delay(750),
+          Animated.timing(heart, { toValue: 2, duration: 650, easing: Easing.in(Easing.quad), useNativeDriver: ND }),
           Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
         ]),
       ),
@@ -316,27 +352,28 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
 
       {/* Körper: weiße Bluse mit Kragen, dunkelgrüner Strickpullunder, feine Goldkette */}
       <Layer w={w} h={h} vb={vb}>
-        <Path d="M104 54 L112 54 L112 66 L104 66 Z" fill={SKIN} />
-        <Path d="M90 76 Q90 66 100 64 L116 64 Q126 66 126 76 L127 112 L89 112 Z" fill={SHIRT} />
-        <Path d="M95 67 Q100 65 103 65 L108 84 L113 65 Q116 65 121 67 Q124 70 124 77 L125 112 L91 112 L92 77 Q92 70 95 67 Z" fill={VEST} />
-        <Path d="M103 65 L108 84 L113 65" stroke={VEST_RIB} strokeWidth={1.6} fill="none" strokeLinejoin="round" />
-        <Path d="M91.5 106 L124.5 106" stroke={VEST_RIB} strokeWidth={2} />
-        {[96, 100, 116, 120].map((x) => (
-          <Path key={'v' + x} d={`M${x} 88 L${x} 104`} stroke={VEST_RIB} strokeWidth={0.6} opacity={0.6} />
+        <Path d="M105.2 54 L110.8 54 L110.8 66 L105.2 66 Z" fill={SKIN} />
+        {/* schmale Figur: Schultern fallen weich ab, Taille leicht eingezogen */}
+        <Path d="M95 80 Q94.6 67.6 103 65.2 L113 65.2 Q121.4 67.6 121 80 L120 96 Q119.6 104 120.6 112 L95.4 112 Q96.4 104 96 96 Z" fill={SHIRT} />
+        <Path d="M98.4 68 Q101 66.2 103.8 66.2 L108 82 L112.2 66.2 Q115 66.2 117.6 68 Q119.4 70.6 119.2 77 L118.6 96 Q118.2 104 119.2 112 L96.8 112 Q97.8 104 97.4 96 L96.8 77 Q96.6 70.6 98.4 68 Z" fill={VEST} />
+        <Path d="M103.8 66.2 L108 82 L112.2 66.2" stroke={VEST_RIB} strokeWidth={1.3} fill="none" strokeLinejoin="round" />
+        <Path d="M97.6 106 L118.4 106" stroke={VEST_RIB} strokeWidth={1.8} />
+        {[100.6, 103.4, 112.6, 115.4].map((x) => (
+          <Path key={'v' + x} d={`M${x} 88 L${x} 104`} stroke={VEST_RIB} strokeWidth={0.5} opacity={0.6} />
         ))}
-        <Path d="M108 74 L108 84" stroke="#E2DDD2" strokeWidth={0.6} />
+        <Path d="M108 74 L108 82" stroke="#E2DDD2" strokeWidth={0.5} />
         {/* Blusenkragen */}
-        <Path d="M103.5 63.5 L100 70 L107 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.6} strokeLinejoin="round" />
-        <Path d="M112.5 63.5 L116 70 L109 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.6} strokeLinejoin="round" />
+        <Path d="M104.2 64.6 L101.6 69.6 L107 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.5} strokeLinejoin="round" />
+        <Path d="M111.8 64.6 L114.4 69.6 L109 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.5} strokeLinejoin="round" />
         {/* zarte Goldkette */}
-        <Path d="M104.5 64.5 Q108 75 111.5 64.5" stroke={GOLD} strokeWidth={0.5} fill="none" />
-        <Circle cx="108" cy="72.4" r="0.8" fill={GOLD} />
+        <Path d="M105 65.4 Q108 74.4 111 65.4" stroke={GOLD} strokeWidth={0.45} fill="none" />
+        <Circle cx="108" cy="72" r="0.7" fill={GOLD} />
         {/* linker Arm: weißer Blusenärmel mit Manschette, Silberarmband */}
-        <Path d="M93 70 Q86 78 85 88" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
-        <Path d="M85 88 Q83 93 80.5 95.5" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
-        <Path d="M90 76 Q87 81 86.5 86" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
-        <Path d="M79.2 93.2 L83.2 97.4" stroke="#DCD6C8" strokeWidth={1.2} />
-        <Path d="M78.6 94.6 L81.4 97.4" stroke={SILVER} strokeWidth={1} />
+        {!mini && (
+          <>
+<Arm shoulder={[97.6, 72.4]} elbow={[99.4, 89.6]} wrist={[116.6, 97]} />
+          </>
+        )}
       </Layer>
 
       {/* Vordergrund: Brett, Möhre, Schüssel */}
@@ -366,10 +403,13 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
 
       {mini && (
         <Layer w={w} h={h} vb={vb}>
-          {/* ganze Möhre wartet auf dem Brett, daneben das aufgeschlagene Kochbuch */}
-          <Path d="M66 100 Q66 96 72 96.4 L108 99.2 Q113 100 108 101 L72 103.6 Q66 104 66 100 Z" {...line} fill={CARROT} />
-          <Path d="M66 100 L58 94 M66 100 L57 102 M66 100 L59 98" stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
-          <Path d="M84 98 l1.6 0.4 M96 99 l1.6 0.3" stroke="#C96A24" strokeWidth={0.9} strokeLinecap="round" />
+          {/* Lesepause: Teetasse mit Herzchen und Teebeutel, daneben das aufgeschlagene Kochbuch */}
+          <Path d="M76.4 89.6 L87.6 89.6 L87 100.6 Q86.6 104 83 104 L81 104 Q77.4 104 77 100.6 Z" fill={C.pink} stroke={C.ink} strokeWidth={1.3} strokeLinejoin="round" />
+          <Path d="M87.4 92.4 Q91.8 92.4 91.6 96 Q91.4 99.4 86.8 99" stroke={C.ink} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+          <Path d="M82 99.6 C79.4 97.6 79.8 95.2 81.2 95.2 Q82 95.2 82 96.2 Q82 95.2 82.8 95.2 C84.2 95.2 84.6 97.6 82 99.6 Z" fill={C.red} />
+          <Path d="M78.4 89.8 Q77 92 75.6 94.6" stroke={C.ink} strokeWidth={0.6} fill="none" />
+          <Rect x={73.8} y={94.4} width={3.6} height={4} rx={0.5} fill={BRASS} />
+          <Path d="M77.6 104.2 L86.4 104.2" stroke={C.ink} strokeWidth={0.8} opacity={0.4} />
           <Book />
         </Layer>
       )}
@@ -379,8 +419,8 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       <Animated.View style={[full, { opacity: fresh, transform: [{ translateX: shiftX }] }]} pointerEvents="none">
         <Layer w={w} h={h} vb={vb}>
           <Path d={carrotPath(carrotEnd)} {...line} fill={CARROT} />
-          <Path d={`M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 8} ${CARROT_Y - 6} M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 9} ${CARROT_Y + 2} M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 7} ${CARROT_Y - 2}`} stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
-          {[72, 88, 104, 120].filter((u) => u < carrotEnd - 3).map((u) => (
+          <Path d={`M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 5} ${CARROT_Y - 4} M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 6} ${CARROT_Y + 1} M${CARROT_TOP} ${CARROT_Y} L${CARROT_TOP - 5} ${CARROT_Y - 1.5}`} stroke={GREEN} strokeWidth={2} strokeLinecap="round" />
+          {[121, 128].filter((u) => u < carrotEnd - 3).map((u) => (
             <Path key={u} d={`M${u} ${CARROT_Y - carrotR(u) + 1.2} l1.6 0.4`} stroke="#C96A24" strokeWidth={0.9} strokeLinecap="round" />
           ))}
           <Ellipse cx={carrotEnd} cy={CARROT_Y} rx={0.9} ry={carrotR(carrotEnd) - 0.6} fill="#F6B57A" />
@@ -389,9 +429,12 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       </>
       )}
       {/* linke Hand hält die Möhre */}
-      <Layer w={w} h={h} vb={vb}>
-        <Ellipse cx="78" cy="98" rx="3.2" ry="2.8" fill={SKIN} />
-      </Layer>
+      {!mini && (
+        <Layer w={w} h={h} vb={vb}>
+          {/* Hand liegt locker gewölbt auf der Möhre */}
+          <Hand x={116.4} y={97} angle={12} />
+        </Layer>
+      )}
 
 
       {!mini && (
@@ -489,28 +532,46 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
               <Path d="M155 92 L167 91 M155 95 L168 94.4 M155 98 L164 97.6" stroke="#CFC6B4" strokeWidth={0.8} />
             </Layer>
           </Animated.View>
-          {/* rechter Arm: Finger fährt die Zeilen im Kochbuch entlang */}
-          <Animated.View style={[full, { transformOrigin: px(120, 68), transform: [{ rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ['-2deg', '2deg'] }) }] }]} pointerEvents="none">
+          {/* linker Arm: Ellbogen locker angewinkelt, Hand hält den Henkel der Teetasse */}
+          <Layer w={w} h={h} vb={vb}>
+<Arm shoulder={[97.6, 72.4]} elbow={[93.6, 87.4]} wrist={[92.6, 95.4]} />
+            {/* Hand umfasst den Henkel, Daumen oben */}
+            <Hand x={92.4} y={95.6} angle={160} />
+          </Layer>
+          {/* Dampf aus der Tasse */}
+          <Animated.View style={[full, { opacity: sway.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.9, 0.35] }) }]} pointerEvents="none">
             <Layer w={w} h={h} vb={vb}>
-              <Path d="M122 70 Q128 78 129 86" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
-              <Path d="M129 86 Q132 92 138 94" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
-              <Path d="M124 76 Q127 81 127.6 85" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
-              <Path d="M135.4 91.6 L136.6 96.6" stroke="#DCD6C8" strokeWidth={1.2} />
-              <Ellipse cx="139.6" cy="94.4" rx="3" ry="2.6" fill={SKIN} />
-              <Path d="M141.6 93.4 L145 92.4" stroke={SKIN} strokeWidth={1.4} strokeLinecap="round" />
+              <Path d="M80 87 c-1.6 -1.8 1.6 -3.4 0 -5.4 c-1.2 -1.4 0.8 -2.6 0.4 -3.6" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+              <Path d="M84.4 87 c-1.6 -1.8 1.6 -3.4 0 -5.4" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
             </Layer>
           </Animated.View>
-          {/* Denkblase mit Herzchen: Rezept gefunden */}
+          {/* rechter Arm: Ellbogen angewinkelt, Hand liegt locker auf der Buchseite */}
+          <Animated.View style={[full, { transformOrigin: px(118.4, 72.4), transform: [{ rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ['-1deg', '1deg'] }) }] }]} pointerEvents="none">
+            <Layer w={w} h={h} vb={vb}>
+<Arm shoulder={[118.4, 72.4]} elbow={[123, 88]} wrist={[133, 95]} />
+              <Hand x={133.2} y={95.2} angle={22} flat />
+            </Layer>
+          </Animated.View>
+          {/* Herzchen in einer Gedankenwolke: ploppt neben dem Kopf auf, bleibt kurz, schwebt dann nach oben und verblasst */}
           <Animated.View
-            style={[full, { opacity: Animated.multiply(heart.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }), look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' })), transformOrigin: px(94, 30), transform: [{ scale: heart.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0.4, 1, 1] }) }] }]}
+            style={[
+              full,
+              {
+                opacity: Animated.multiply(
+                  heart.interpolate({ inputRange: [0, 0.3, 1, 1.25, 2], outputRange: [0, 1, 1, 0.9, 0], extrapolate: 'clamp' }),
+                  look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }),
+                ),
+                transformOrigin: px(HEART_SPOTS[heartAt][0], HEART_SPOTS[heartAt][1]),
+                transform: [
+                  { translateY: heart.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 0, -14 * k], extrapolate: 'clamp' }) },
+                  { scale: heart.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.85], extrapolate: 'clamp' }) },
+                ],
+              },
+            ]}
             pointerEvents="none"
           >
             <Layer w={w} h={h} vb={vb}>
-              {/* Denkwolke links vom Kopf, damit sie nicht mit der Sprechblase rechts verwechselt wird */}
-              <Circle cx="96.6" cy="33.4" r="1.2" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
-              <Circle cx="93" cy="29.6" r="1.8" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
-              <Path d="M74 25 Q71 25 71 22 Q71 19 74 19 Q74.6 15.4 78.4 15.6 Q80.6 13 84 14.4 Q87.6 13.6 88.6 17 Q92 17.4 91.6 21 Q93 24.6 89 25.6 Q87.4 28.2 84 27 Q81 28.6 78.6 26.6 Q75.6 27.6 74 25 Z" fill={C.paper} stroke={C.ink} strokeWidth={0.8} strokeLinejoin="round" />
-              <Path d="M81.4 25 C77.4 21.8 78 18.4 80.2 18.4 Q81.4 18.4 81.4 20 Q81.4 18.4 82.6 18.4 C84.8 18.4 85.4 21.8 81.4 25 Z" fill={C.red} />
+              <ThoughtCloud x={HEART_SPOTS[heartAt][0]} y={HEART_SPOTS[heartAt][1]} />
             </Layer>
           </Animated.View>
         </>
@@ -518,16 +579,13 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       {!mini && (
       <>
       {/* rechter Arm mit Messer: schneidet ruhig */}
-      <Animated.View style={[full, { transformOrigin: px(120, 68), transform: [{ rotate: armRot }] }]} pointerEvents="none">
+      <Animated.View style={[full, { transformOrigin: px(118.4, 72.4), transform: [{ rotate: armRot }] }]} pointerEvents="none">
         <Layer w={w} h={h} vb={vb}>
-          <Path d="M122 70 Q127 78 126.5 86" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
-          <Path d="M126.5 86 Q127 91 128.6 94.6" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
-          <Path d="M124 76 Q126 81 125.6 85" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
-          <Path d="M125.4 93.6 L131.2 93" stroke="#DCD6C8" strokeWidth={1.2} />
+<Arm shoulder={[118.4, 72.4]} elbow={[122.6, 88]} wrist={[126.4, 95.4]} />
           <Path d="M127 96 L136 96" {...line} strokeWidth={3.6} stroke={WOOD_DARK} />
           <Path d="M135 93.5 L153 93.5 Q154 103 147 103 L135 103 Z" {...line} fill="#F4F4F2" strokeWidth={1.3} />
           <Path d="M139 96 L150 96" stroke="#C8C8C4" strokeWidth={0.8} />
-          <Ellipse cx="129" cy="96.5" rx="3.2" ry="2.8" fill={SKIN} />
+          <Hand x={126.4} y={95.6} angle={0} fist />
         </Layer>
       </Animated.View>
       </>
@@ -564,5 +622,53 @@ function Book() {
       <Path d="M168.4 99.6 C166.6 98.2 166.8 96.8 167.8 96.8 Q168.4 96.8 168.4 97.5 Q168.4 96.8 169 96.8 C170 96.8 170.2 98.2 168.4 99.6 Z" fill={C.red} />
       <Path d="M150 104 L150.6 108" stroke={C.red} strokeWidth={1.2} />
     </>
+  );
+}
+
+/** Schlanker Arm als Blusenärmel: Oberarm etwas breiter, Unterarm schmaler, kleine Manschette am Handgelenk. */
+function Arm({ shoulder, elbow, wrist }: { shoulder: number[]; elbow: number[]; wrist: number[] }) {
+  const [sx, sy] = shoulder;
+  const [ex, ey] = elbow;
+  const [wx, wy] = wrist;
+  const dx = wx - ex;
+  const dy = wy - ey;
+  const l = Math.hypot(dx, dy) || 1;
+  const nx = -dy / l;
+  const ny = dx / l;
+  const cx = wx - (dx / l) * 1.6;
+  const cy = wy - (dy / l) * 1.6;
+  return (
+    <>
+      <Path d={`M${sx} ${sy} Q${(sx + ex) / 2 - 1} ${(sy + ey) / 2} ${ex} ${ey}`} stroke={SHIRT} strokeWidth={5.6} fill="none" strokeLinecap="round" />
+      <Path d={`M${ex} ${ey} L${cx} ${cy}`} stroke={SHIRT} strokeWidth={4.8} fill="none" strokeLinecap="round" />
+      <Path d={`M${cx - nx * 2.4} ${cy - ny * 2.4} L${cx + nx * 2.4} ${cy + ny * 2.4}`} stroke="#DCD6C8" strokeWidth={1} />
+    </>
+  );
+}
+
+/**
+ * Vereinfachte Hand im flachen Illustrationsstil: eine weiche Handfläche ohne einzelne Finger,
+ * dazu ein kleiner Daumen. flat = liegt flach auf, fist = umschließt einen Griff.
+ */
+function Hand({ x, y, angle, flat, fist }: { x: number; y: number; angle: number; flat?: boolean; fist?: boolean }) {
+  return (
+    <G transform={`translate(${x} ${y}) rotate(${angle})`}>
+      {fist ? (
+        <>
+          <Path d="M-0.6 -2.3 Q2.6 -2.7 3.4 -0.4 Q3.8 2 1.6 2.5 Q-0.8 2.6 -0.8 0.2 Z" fill={SKIN} />
+          <Path d="M0.6 -2.5 Q2.8 -3.4 4.6 -2.2" stroke={SKIN} strokeWidth={1.2} strokeLinecap="round" fill="none" />
+          <Path d="M2.6 -1.4 Q3.2 0 2.6 1.6" stroke={SKIN_SHADE} strokeWidth={0.35} fill="none" opacity={0.7} />
+        </>
+      ) : (
+        <>
+          <Path
+            d={flat ? 'M-0.4 -1.7 Q3 -2.4 5.6 -1.2 Q6.8 -0.4 5.8 0.6 Q3.2 1.6 -0.4 1.6 Z' : 'M-0.4 -1.8 Q2.8 -2.6 4.8 -1.2 Q6 0 5.2 1.8 Q4.6 2.8 3.6 2 Q2.2 1.6 -0.4 1.7 Z'}
+            fill={SKIN}
+          />
+          <Path d={flat ? 'M1 1.2 Q2.4 2.8 3.8 2.6' : 'M0.8 -1.4 Q2.2 -3 3.8 -2.6'} stroke={SKIN} strokeWidth={1.2} strokeLinecap="round" fill="none" />
+          <Path d={flat ? 'M3.4 -0.6 L5.4 -0.4' : 'M3.6 -0.4 Q4.4 0.4 4.2 1.4'} stroke={SKIN_SHADE} strokeWidth={0.35} fill="none" opacity={0.7} />
+        </>
+      )}
+    </G>
   );
 }

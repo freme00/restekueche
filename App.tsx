@@ -662,7 +662,33 @@ function Main() {
 
 /** Titelbild der Startseite: die Köchin in einem Rundbogen, wie eine Vignette im Kochbuch. */
 // Vickys Sprüche, wenn man die Köchin antippt (in dieser Reihenfolge)
-const SAYINGS = ['Mein Freund!', 'So...', 'Bom dia', 'Entscheid du'];
+const SAYINGS = ['Mein Freund!', 'So…', 'Bom dia', 'Entscheid du…'];
+
+// Sprechblase als rote "Kartusche": volle Tomatenrot-Pille, rosa Versatz, geschwungener Zipfel unten links
+function Bubble({ text, size }: { text: string; size: number }) {
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const H = box ? box.h : 0;
+  const W = box ? box.w : 0;
+  const r = H / 2;
+  const a = r, b = r + 12, tx = r - 7, ty = H + 10;
+  const d = `M${r} 0 H${W - r} A${r} ${r} 0 0 1 ${W - r} ${H} H${b} C${b - 3} ${H + 5} ${tx + 5} ${ty - 1} ${tx} ${ty} C${a + 1} ${H + 5.5} ${a + 1} ${H + 2} ${a} ${H} A${r} ${r} 0 0 1 ${r} 0 Z`;
+  return (
+    <View accessibilityLiveRegion="polite" style={{ paddingBottom: 13 }}>
+      {box && (
+        <Svg width={W + 3} height={H + 13} style={{ position: 'absolute', left: 0, top: 0 }}>
+          <Path d={d} fill={C.pink} transform="translate(2.5 2.5)" />
+          <Path d={d} fill={C.red} />
+        </Svg>
+      )}
+      <View
+        onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setBox({ w: Math.round(width), h: Math.round(height) }); }}
+        style={{ paddingHorizontal: 13, paddingVertical: 5, minHeight: Math.round(1.05 * size + 10), justifyContent: 'center', opacity: box ? 1 : 0 }}
+      >
+        <Text style={[s.bubbleText, { fontSize: size, lineHeight: Math.round(size * 1.05) }]}>{text}</Text>
+      </View>
+    </View>
+  );
+}
 
 function HomeHero({ h }: { h: number }) {
   const [say, setSay] = useState<number | null>(null);
@@ -725,10 +751,7 @@ function HomeHero({ h }: { h: number }) {
               transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }, { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
             }}
           >
-            <View style={s.bubble} accessibilityLiveRegion="polite">
-              <Text style={[s.bubbleText, { fontSize: Math.max(15, Math.round(h * 0.09)), lineHeight: Math.round(Math.max(15, Math.round(h * 0.09)) * 1.2) }]}>{SAYINGS[say]}</Text>
-            </View>
-            <View style={s.bubbleTail} />
+            <Bubble text={SAYINGS[say]} size={Math.max(15, Math.round(h * 0.09))} />
           </Animated.View>
         )}
       </Pressable>
@@ -1309,9 +1332,7 @@ const s = StyleSheet.create({
     paddingTop: 6,
     flexShrink: 1,
   },
-  bubble: { backgroundColor: C.paper, borderWidth: 1, borderColor: C.ink, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
-  bubbleText: { fontFamily: F.displayItalic, color: C.red, textAlign: 'center' },
-  bubbleTail: { position: 'absolute', left: -5, bottom: -3, width: 12, height: 12, backgroundColor: C.paper, borderLeftWidth: 1, borderBottomWidth: 1, borderColor: C.ink, transform: [{ rotate: '20deg' }] },
+  bubbleText: { fontFamily: F.displayItalic, color: C.paper, textAlign: 'center', letterSpacing: 0.2 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
   searchInput: { height: 46, fontSize: 17, borderBottomWidth: HAIRLINE },
   wishRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 14, rowGap: 4, marginTop: 10 },
