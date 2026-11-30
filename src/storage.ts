@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { CuisineKey } from './recipes';
 
 // Alles bleibt lokal auf dem Gerät.
@@ -30,8 +31,15 @@ export async function saveState(state: SavedState): Promise<void> {
   }
 }
 
+// expo-secure-store gibt es im Web nicht; dort (nur zum Testen) localStorage.
+const webStore = {
+  get: () => globalThis.localStorage?.getItem(API_KEY) ?? '',
+  set: (k: string) => (k ? globalThis.localStorage?.setItem(API_KEY, k) : globalThis.localStorage?.removeItem(API_KEY)),
+};
+
 export async function loadApiKey(): Promise<string> {
   try {
+    if (Platform.OS === 'web') return webStore.get();
     return (await SecureStore.getItemAsync(API_KEY)) ?? '';
   } catch {
     return '';
@@ -39,6 +47,7 @@ export async function loadApiKey(): Promise<string> {
 }
 
 export async function saveApiKey(key: string): Promise<void> {
+  if (Platform.OS === 'web') return void webStore.set(key);
   if (key) await SecureStore.setItemAsync(API_KEY, key);
   else await SecureStore.deleteItemAsync(API_KEY);
 }

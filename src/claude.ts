@@ -34,7 +34,8 @@ const SYSTEM = `Du bist ein kreativer Koch für Resteküche. Der Nutzer hat nur 
 Schlage realistische, alltagstaugliche Gerichte vor, die fast nur mit dem Vorhandenen auskommen.
 Regeln:
 - Nutze die angegebenen Mengen ernst: lieber ein kleines Gericht für 1 Person als ein Rezept, das mehr braucht.
-- Pro Rezept höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann.
+- Pro Rezept höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann. Nenne in "missing" keine Zutat, die schon in "used" steht.
+- Jede Zutat nur einmal nennen.
 - "used" nennt die Vorräte des Nutzers, die das Rezept verwendet. "basics" nennt nur Grundzutaten aus der erlaubten Liste.
 - 4 bis 6 kurze, klare Schritte auf Deutsch.
 - "why" ist ein kurzer Satz, warum das Gericht zu diesen Resten passt.`;
@@ -54,7 +55,7 @@ export class AiError extends Error {
 }
 
 export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
-  const client = new Anthropic({ apiKey: req.apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
+  const client = new Anthropic({ apiKey: req.apiKey, dangerouslyAllowBrowser: true, maxRetries: 0, timeout: 60_000 });
 
   const userText = [
     `Meine Vorräte: ${req.pantry.join('; ')}.`,
@@ -80,12 +81,16 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) throw new AiError('Der API-Schlüssel ist ungültig.', 'auth');
     if (e instanceof Anthropic.RateLimitError) throw new AiError('Zu viele Anfragen, bitte kurz warten.', 'rate');
+    if (e instanceof Anthropic.APIConnectionTimeoutError) throw new AiError('Die KI hat zu lange gebraucht.', 'network');
     if (e instanceof Anthropic.APIConnectionError) throw new AiError('Keine Verbindung zur KI.', 'network');
+    if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) throw new AiError('Die KI ist gerade überlastet.', 'other');
     if (e instanceof Anthropic.APIError) throw new AiError(`KI-Fehler (${e.status ?? '?'}).`, 'other');
     throw new AiError('Unbekannter Fehler bei der KI.', 'other');
   }
 
   if (response.stop_reason === 'refusal') throw new AiError('Die KI hat die Anfrage abgelehnt.', 'refusal');
+
+  if (response.stop_reason === 'max_tokens') throw new AiError('Die Antwort der KI war zu lang.', 'other');
 
   const text = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text;
   if (!text) throw new AiError('Die KI hat keine Rezepte geliefert.', 'other');

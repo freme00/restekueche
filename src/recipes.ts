@@ -78,32 +78,61 @@ const DB: LocalRecipe[] = [
 
 const ALIAS: Record<string, string> = {
   eier: 'ei', tomaten: 'tomate', dosentomaten: 'tomate', passata: 'tomate', kartoffeln: 'kartoffel',
-  zwiebeln: 'zwiebel', pasta: 'nudeln', spaghetti: 'nudeln', penne: 'nudeln', soja: 'sojasauce',
+  zwiebeln: 'zwiebel', pasta: 'nudeln', spaghetti: 'nudeln', penne: 'nudeln', fusilli: 'nudeln', soja: 'sojasauce',
   sojasoße: 'sojasauce', karotten: 'karotte', möhre: 'karotte', möhren: 'karotte', tortillas: 'tortilla',
-  wraps: 'tortilla', toast: 'brot', gouda: 'käse', mozzarella: 'käse', cheddar: 'käse',
-  kidneybohnen: 'bohnen', champignons: 'pilze', zucchinis: 'zucchini', paprikaschote: 'paprika',
+  wraps: 'tortilla', toast: 'brot', gouda: 'käse', mozzarella: 'käse', cheddar: 'käse', emmentaler: 'käse',
+  kidneybohnen: 'bohnen', bohne: 'bohnen', champignons: 'pilze', champignon: 'pilze', pilz: 'pilze',
+  zucchinis: 'zucchini', paprikaschote: 'paprika', paprikaschoten: 'paprika', paprikas: 'paprika',
+  linse: 'linsen', erbse: 'erbsen', kichererbse: 'kichererbsen', gurken: 'gurke', zitronen: 'zitrone',
+  limetten: 'limette', knoblauchzehe: 'knoblauch', knoblauchzehen: 'knoblauch', hähnchenbrust: 'hähnchen',
+  hühnchen: 'hähnchen', frühlingszwiebeln: 'frühlingszwiebel',
 };
 
-/** "3 Eier", "Rest Feta", "200g Reis" -> "ei", "feta", "reis" */
+// Zusammengesetzte Wörter, die trotz gleicher Endung NICHT als die Zutat zählen.
+const NOT_A: Record<string, string[]> = {
+  milch: ['kokosmilch', 'sojamilch', 'hafermilch', 'mandelmilch', 'reismilch', 'buttermilch'],
+  butter: ['erdnussbutter', 'mandelbutter', 'kakaobutter'],
+  pfeffer: [],
+};
+
+const NUMBER_WORDS = /^(ein|eine|einen|zwei|drei|vier|fünf|sechs|ein paar|paar|einige|halbe?|halber|etwas|rest|reste|bisschen|wenig|viel)\s+/;
+
+/** "3 Eier", "Rest Feta", "200g Reis", "2 Dosen Kichererbsen" -> "ei", "feta", "reis", "kichererbsen" */
 export function normalize(item: string): string {
-  const w = item
-    .toLowerCase()
-    .trim()
-    .replace(/^[\d.,½¼¾]+\s*(g|kg|ml|l|stk|stück|dose|dosen|packung|pck|bund|el|tl)?\.?\s*/, '')
-    .replace(/^(halbe?|halber|ein|eine|einen|etwas|rest|reste|bisschen)\s+/, '')
+  let w = item.toLowerCase().trim().replace(/[.!]+$/, '');
+  // "Eier, 3 Stück" -> Mengen hinten abschneiden
+  w = w.replace(/[,(]?\s*\d+([.,/]\d+)?\s*(stück|stk|g|gr|kg|ml|l)?\.?\)?$/, '').trim();
+  // Menge + optionale Einheit vorne; Einheit nur als ganzes Wort
+  w = w
+    .replace(/^(?:\d+(?:[.,/]\d+)?|[½¼¾])\s*(?:x\s+)?(?:(?:g|gr|kg|ml|l|liter|stk|stück|dosen?|gläser|glas|packung(?:en)?|pck|bund|el|tl|becher|scheiben?|handvoll)\.?(?=\s|$))?\s*/, '')
     .trim();
+  for (let i = 0; i < 2; i++) w = w.replace(NUMBER_WORDS, '').trim();
   return ALIAS[w] ?? w;
+}
+
+function variants(word: string): string[] {
+  // einfache Plural-Formen abschneiden: tomaten -> tomate, pilze -> pilz
+  const v = [word];
+  if (word.endsWith('en')) v.push(word.slice(0, -1), word.slice(0, -2));
+  else if (word.endsWith('n') || word.endsWith('s') || word.endsWith('e')) v.push(word.slice(0, -1));
+  return v.map((x) => ALIAS[x] ?? x);
 }
 
 export function hasIngredient(pantry: string[], ingredient: string): boolean {
   // Wortweise vergleichen, damit z. B. "Reis" nicht als "Ei" zählt,
-  // aber "Cherrytomate" als "Tomate" und "Bergkäse" als "Käse".
+  // aber "Cherrytomaten" als "Tomate" und "Bergkäse" als "Käse".
+  // "Kokosmilch" zählt dagegen nicht als "Milch".
   return pantry.some((p) => {
     const n = normalize(p);
     if (n === ingredient) return true;
     return n.split(/[\s-]+/).some((w) => {
-      const word = ALIAS[w] ?? w;
-      return word === ingredient || (ingredient.length >= 4 && (word.endsWith(ingredient) || word.startsWith(ingredient)));
+      if ((NOT_A[ingredient] ?? []).some((x) => w.startsWith(x))) return false;
+      return variants(ALIAS[w] ?? w).some(
+        (word) =>
+          word === ingredient ||
+          ((ingredient.length >= 4 || ingredient === 'öl') && word.length > ingredient.length && word.endsWith(ingredient)) ||
+          (ingredient.length >= 4 && word === ingredient + 'n'),
+      );
     });
   });
 }
@@ -127,7 +156,7 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       const score = (r.required.length - missing.length) / r.required.length + used.length * 0.1 - missingBasics.length * 0.2;
       return { r, used, missing: [...missing, ...missingBasics], score };
     })
-    .filter((x) => x.used.length > 0 && x.missing.length <= 1)
+    .filter((x) => x.missing.length <= 1 && x.r.required.some((q) => hasIngredient(pantry, q)))
     .sort((a, b) => b.score - a.score)
     .slice(0, opts.limit ?? 6)
     .map(({ r, used, missing }) => ({
@@ -135,7 +164,7 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       cuisine: cuisineLabel(r.cuisine),
       timeMinutes: r.time,
       portions: '1–2 Portionen',
-      why: missing.length ? 'Fast alles da, eine Zutat fehlt.' : 'Alles Nötige ist da.',
+      why: missing.length ? `Fast alles da, nur ${cap(missing[0])} fehlt.` : 'Alles Nötige ist da.',
       used: used.map(cap),
       missing: missing.map(cap),
       basics: opts.basicsAvailable ? r.basics : [],
