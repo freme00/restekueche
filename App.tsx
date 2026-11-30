@@ -451,7 +451,7 @@ function Main() {
                 </View>
                 {busy && (
                   <View style={{ alignItems: 'center', marginTop: 28, gap: 12 }}>
-                    <KitchenScene width={wide ? 380 : 280} />
+                    <KitchenScene width={wide ? 440 : 320} />
                     <ActivityIndicator color={C.red} />
                     <LoadingLine />
                   </View>
