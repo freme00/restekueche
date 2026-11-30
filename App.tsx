@@ -153,11 +153,10 @@ function Main() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.headerWrap}>
           <View style={s.tocBar}>
-            <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn}>
-              <Text style={s.tocLabel}>Resteküche</Text>
+            <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn} accessibilityLabel="Zum Anfang">
+              <Text style={s.brand}>RESTEKÜCHE</Text>
             </Pressable>
-            <View style={s.tocDivider} />
-            <Pressable onPress={() => setSettingsOpen(true)} style={s.tocBtn} accessibilityLabel="Einstellungen" hitSlop={8}>
+            <Pressable onPress={() => setSettingsOpen(true)} style={[s.tocBtn, { alignItems: 'flex-end' }]} accessibilityLabel="Einstellungen" hitSlop={8}>
               <Text style={s.tocLabel}>Einstellungen</Text>
             </Pressable>
           </View>
@@ -173,8 +172,11 @@ function Main() {
                   onPress={() => go(i as Step)}
                   accessibilityState={{ selected: active }}
                 >
-                  <Text style={[s.stepRoman, active && s.stepActive, !reachable && { opacity: 0.35 }]}>{['I', 'II', 'III'][i]}</Text>
-                  <Text style={[s.stepLabel, active && s.stepActive, !reachable && { opacity: 0.35 }]}>{label}</Text>
+                  <View style={[s.stepInner, !reachable && { opacity: 0.35 }]}>
+                    <Text style={[s.stepRoman, active && s.stepActive]}>{['I', 'II', 'III'][i]}</Text>
+                    <Text style={[s.stepLabel, active && s.stepActive]}>{label}</Text>
+                  </View>
+                  <View style={[s.stepMark, active && { backgroundColor: C.red }]} />
                 </Pressable>
               );
             })}
@@ -245,7 +247,7 @@ function Main() {
 
           {step === 1 && (
             <>
-              <Section n="Zweiter Gang" title="Wohin geht die Reise?" big />
+              <Section first n="Zweiter Gang" title="Wohin geht die Reise?" big />
               <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
               <View style={s.list}>
                 {CUISINES.map((c) => (
@@ -267,7 +269,7 @@ function Main() {
 
           {step === 2 && (
             <>
-              <Section n="Dritter Gang" title="Wie groß ist der Hunger?" big />
+              <Section first n="Dritter Gang" title="Wie groß ist der Hunger?" big />
               <Text style={s.note}>
                 {pantry.length} Zutaten · {cuisineName}
               </Text>
@@ -287,7 +289,7 @@ function Main() {
 
           {step === 3 && (
             <>
-              <Section n="Hauptgang" title="Die Resterampe" big />
+              <Section first n="Hauptgang" title="Die Resterampe" big />
               <View style={s.metaBar}>
                 <Text style={s.metaCell}>{persons} {persons === 1 ? 'Person' : 'Pers.'}</Text>
                 <View style={s.tocDivider} />
@@ -360,9 +362,9 @@ function Main() {
   );
 }
 
-function Section({ n, title, big }: { n: string; title: string; big?: boolean }) {
+function Section({ n, title, big, first }: { n: string; title: string; big?: boolean; first?: boolean }) {
   return (
-    <View style={s.sectionWrap}>
+    <View style={[s.sectionWrap, first && s.sectionFirst]}>
       <Text style={s.part}>{n}</Text>
       <Text style={[s.section, big && s.sectionBig]}>{title.toUpperCase()}</Text>
     </View>
@@ -569,9 +571,11 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 32, backgroundColor: C.bg, flexGrow: 1 },
   headerWrap: { paddingHorizontal: 22, paddingTop: 6, backgroundColor: C.bg },
   steps: { flexDirection: 'row', borderBottomWidth: HAIRLINE, borderColor: C.line },
-  stepBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 48 },
-  stepRoman: { fontFamily: F.display, fontSize: 18, color: C.ink },
-  stepLabel: { fontFamily: F.body, fontSize: 13, color: C.ink },
+  stepBtn: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', minHeight: 44 },
+  stepInner: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 10, paddingBottom: 8 },
+  stepRoman: { fontFamily: F.display, fontSize: 20, color: C.mut },
+  stepLabel: { fontFamily: F.body, fontSize: 14, color: C.ink },
+  stepMark: { height: 2, alignSelf: 'stretch', marginHorizontal: 18, marginBottom: -1, backgroundColor: 'transparent' },
   stepActive: { color: C.red },
   list: { marginTop: 8, borderTopWidth: HAIRLINE, borderColor: C.line },
   listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
@@ -592,8 +596,9 @@ const s = StyleSheet.create({
   backBtn: { minHeight: 44, justifyContent: 'center' },
   nextBtn: { backgroundColor: C.red, borderRadius: 2, minHeight: 52, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
   modal: { flex: 1, padding: 22, paddingTop: 32, backgroundColor: C.bg },
-  tocBar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 44 },
-  tocLabel: { fontFamily: F.body, fontSize: 14, color: C.ink, paddingHorizontal: 4 },
+  tocBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 52 },
+  brand: { fontFamily: F.display, fontSize: 28, lineHeight: 30, color: C.red, letterSpacing: 0.5, paddingTop: 4 },
+  tocLabel: { fontFamily: F.italic, fontSize: 14, color: C.mut },
   tocDivider: { width: HAIRLINE, alignSelf: 'stretch', backgroundColor: C.line, marginHorizontal: 12 },
   tocBtn: { minHeight: 44, justifyContent: 'center' },
   heroArt: { alignItems: 'center', marginTop: 18, marginHorizontal: -10 },
@@ -601,6 +606,7 @@ const s = StyleSheet.create({
   h1: { fontFamily: F.display, fontSize: 64, lineHeight: 60, color: C.red, letterSpacing: -0.5, paddingTop: 6, flexShrink: 1 },
   tagline: { fontFamily: F.display, fontSize: 21, lineHeight: 23, color: C.red, textAlign: 'left', marginTop: 8 },
   lead: { fontFamily: F.body, fontSize: 17, lineHeight: 26, color: C.ink, marginTop: 16 },
+  sectionFirst: { marginTop: 14, borderTopWidth: 0, paddingTop: 8 },
   sectionWrap: { marginTop: 30, marginBottom: 10, alignItems: 'center', borderTopWidth: HAIRLINE, borderColor: C.line, paddingTop: 16 },
   part: { fontFamily: F.body, fontSize: 13, color: C.ink, textAlign: 'center' },
   section: { fontFamily: F.display, fontSize: 34, lineHeight: 36, color: C.ink, textAlign: 'center', marginTop: 4, paddingTop: 4 },
