@@ -43,12 +43,12 @@ const CARROT_Y = 100;
 const carrotR = (u: number) => 2.5 - ((u - CARROT_TOP) / (CUT_X - CARROT_TOP)) * 0.8; // wird zur Spitze hin dünner
 // Stellen rund um den Kopf, an denen das Herzchen auf der Startseite erscheint
 const HEART_SPOTS = [
-  [87, 27],
-  [130, 25],
-  [93, 13],
-  [124, 11],
-  [85, 39],
-  [132, 38],
+  [82, 51],
+  [134, 50],
+  [85, 58],
+  [131, 57],
+  [80, 54],
+  [136, 53],
 ];
 // Gedankenwolke ums Herzchen: Bögen (dx, dy, r) um die Mitte, dazu zwei Pünktchen Richtung Kopf
 const CLOUD = [[0, 0, 4.6], [-5, 0.3, 3.4], [5, 0.3, 3.4], [-2.4, -3, 3.6], [2.6, -3, 3.6], [-2.2, 3, 3.3], [2.4, 3, 3.3]];
@@ -177,9 +177,9 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
           Animated.timing(page, { toValue: 0, duration: 0, useNativeDriver: ND }),
           Animated.delay(300),
           // Herz ploppt auf, bleibt kurz stehen, schwebt dann zügig nach oben und verblasst
-          Animated.timing(heart, { toValue: 1, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: ND }),
-          Animated.delay(750),
-          Animated.timing(heart, { toValue: 2, duration: 650, easing: Easing.in(Easing.quad), useNativeDriver: ND }),
+          Animated.timing(heart, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: ND }),
+          Animated.delay(1400),
+          Animated.timing(heart, { toValue: 2, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
           Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
         ]),
       ),
@@ -558,13 +558,13 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
               full,
               {
                 opacity: Animated.multiply(
-                  heart.interpolate({ inputRange: [0, 0.3, 1, 1.25, 2], outputRange: [0, 1, 1, 0.9, 0], extrapolate: 'clamp' }),
+                  heart.interpolate({ inputRange: [0, 0.8, 1, 1.25, 2], outputRange: [0, 1, 1, 0.95, 0], extrapolate: 'clamp' }),
                   look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }),
                 ),
                 transformOrigin: px(HEART_SPOTS[heartAt][0], HEART_SPOTS[heartAt][1]),
                 transform: [
-                  { translateY: heart.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 0, -14 * k], extrapolate: 'clamp' }) },
-                  { scale: heart.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.85], extrapolate: 'clamp' }) },
+                  { translateY: heart.interpolate({ inputRange: [0, 1, 2], outputRange: [2 * k, 0, -8 * k], extrapolate: 'clamp' }) },
+                  { scale: heart.interpolate({ inputRange: [0, 1, 2], outputRange: [0.7, 1, 0.92], extrapolate: 'clamp' }) },
                 ],
               },
             ]}
