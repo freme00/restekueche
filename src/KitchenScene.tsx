@@ -502,14 +502,15 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
           </Animated.View>
           {/* Denkblase mit Herzchen: Rezept gefunden */}
           <Animated.View
-            style={[full, { opacity: Animated.multiply(heart.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }), look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' })), transformOrigin: px(134, 24), transform: [{ scale: heart.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0.4, 1, 1] }) }] }]}
+            style={[full, { opacity: Animated.multiply(heart.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }), look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' })), transformOrigin: px(94, 30), transform: [{ scale: heart.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0.4, 1, 1] }) }] }]}
             pointerEvents="none"
           >
             <Layer w={w} h={h} vb={vb}>
-              <Circle cx="121" cy="33" r="1.3" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
-              <Circle cx="125" cy="29" r="2" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
-              <Ellipse cx="136" cy="22" rx="9" ry="7" fill={C.paper} stroke={C.ink} strokeWidth={0.8} />
-              <Path d="M136 26 C131.6 22.4 132.2 18.6 134.6 18.6 Q136 18.6 136 20.4 Q136 18.6 137.4 18.6 C139.8 18.6 140.4 22.4 136 26 Z" fill={C.red} />
+              {/* Denkwolke links vom Kopf, damit sie nicht mit der Sprechblase rechts verwechselt wird */}
+              <Circle cx="96.6" cy="33.4" r="1.2" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
+              <Circle cx="93" cy="29.6" r="1.8" fill={C.paper} stroke={C.ink} strokeWidth={0.7} />
+              <Path d="M74 25 Q71 25 71 22 Q71 19 74 19 Q74.6 15.4 78.4 15.6 Q80.6 13 84 14.4 Q87.6 13.6 88.6 17 Q92 17.4 91.6 21 Q93 24.6 89 25.6 Q87.4 28.2 84 27 Q81 28.6 78.6 26.6 Q75.6 27.6 74 25 Z" fill={C.paper} stroke={C.ink} strokeWidth={0.8} strokeLinejoin="round" />
+              <Path d="M81.4 25 C77.4 21.8 78 18.4 80.2 18.4 Q81.4 18.4 81.4 20 Q81.4 18.4 82.6 18.4 C84.8 18.4 85.4 21.8 81.4 25 Z" fill={C.red} />
             </Layer>
           </Animated.View>
         </>
