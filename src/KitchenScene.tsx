@@ -178,8 +178,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
           Animated.delay(300),
           // Herz ploppt auf, bleibt kurz stehen, schwebt dann zügig nach oben und verblasst
           Animated.timing(heart, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: ND }),
-          Animated.delay(1400),
-          Animated.timing(heart, { toValue: 2, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+          Animated.timing(heart, { toValue: 2, duration: 2200, easing: Easing.out(Easing.sin), useNativeDriver: ND }),
           Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
         ]),
       ),
@@ -552,13 +551,13 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
               <Hand x={133.2} y={95.2} angle={22} flat />
             </Layer>
           </Animated.View>
-          {/* Herzchen in einer Gedankenwolke: ploppt neben dem Kopf auf, bleibt kurz, schwebt dann nach oben und verblasst */}
+          {/* Herzchen in einer Gedankenwolke: blendet neben dem Kopf ein und schwebt gleich danach langsam verblassend nach oben */}
           <Animated.View
             style={[
               full,
               {
                 opacity: Animated.multiply(
-                  heart.interpolate({ inputRange: [0, 0.8, 1, 1.25, 2], outputRange: [0, 1, 1, 0.95, 0], extrapolate: 'clamp' }),
+                  heart.interpolate({ inputRange: [0, 0.8, 1, 2], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }),
                   look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }),
                 ),
                 transformOrigin: px(HEART_SPOTS[heartAt][0], HEART_SPOTS[heartAt][1]),
