@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { BASICS, CuisineKey, cuisineLabel, Suggestion } from './recipes';
+import { CuisineKey, dishKind, DISH_KINDS, cuisineLabel, Suggestion } from './recipes';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -13,7 +13,7 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'cuisine', 'timeMinutes', 'portions', 'why', 'used', 'missing', 'basics', 'steps'],
+        required: ['name', 'cuisine', 'timeMinutes', 'portions', 'why', 'used', 'missing', 'basics', 'steps', 'dish'],
         properties: {
           name: { type: 'string' },
           cuisine: { type: 'string' },
@@ -24,6 +24,7 @@ const SCHEMA = {
           missing: { type: 'array', items: { type: 'string' } },
           basics: { type: 'array', items: { type: 'string' } },
           steps: { type: 'array', items: { type: 'string' } },
+          dish: { type: 'string', enum: DISH_KINDS },
         },
       },
     },
@@ -36,16 +37,18 @@ Regeln:
 - Nutze die angegebenen Mengen ernst: lieber ein kleines Gericht für 1 Person als ein Rezept, das mehr braucht.
 - Pro Rezept höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann. Nenne in "missing" keine Zutat, die schon in "used" steht.
 - Jede Zutat nur einmal nennen.
-- "used" nennt die Vorräte des Nutzers, die das Rezept verwendet. "basics" nennt nur Grundzutaten aus der erlaubten Liste.
+- "used" nennt die Vorräte des Nutzers, die das Rezept verwendet. "basics" nennt nur Zutaten aus der Grundausstattung.
 - 4 bis 6 kurze, klare Schritte auf Deutsch.
-- "why" ist ein kurzer Satz, warum das Gericht zu diesen Resten passt.`;
+- "why" ist ein kurzer Satz, warum das Gericht zu diesen Resten passt.
+- "dish" beschreibt, wie das Gericht serviert wird: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Suppe, Eintopf, Curry), fladen (Wrap, Pfannkuchen, Tortilla), salat, brot (Brot, Toast), ofen (Auflauf, aus dem Ofen).`
 
 export interface AiRequest {
   apiKey: string;
   pantry: string[];
   cuisine: CuisineKey;
   maxMinutes: number;
-  basicsAvailable: boolean;
+  /** Grundausstattung, die immer da ist */
+  basics: string[];
 }
 
 export class AiError extends Error {
@@ -59,9 +62,7 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
 
   const userText = [
     `Meine Vorräte: ${req.pantry.join('; ')}.`,
-    req.basicsAvailable
-      ? `Zusätzlich vorhanden: ${BASICS.join(', ')}, Wasser.`
-      : 'Es gibt keine weiteren Grundzutaten außer Wasser.',
+    req.basics.length ? `Grundausstattung (immer da): ${req.basics.join(', ')}, Wasser.` : 'Es gibt keine weiteren Grundzutaten außer Wasser.',
     `Küchenrichtung: ${req.cuisine === 'alle' ? 'beliebig' : cuisineLabel(req.cuisine)}.`,
     req.maxMinutes ? `Maximal ${req.maxMinutes} Minuten Zubereitungszeit.` : '',
     'Schlage 4 Gerichte vor.',
@@ -97,7 +98,7 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
 
   try {
     const parsed = JSON.parse(text) as { recipes: Omit<Suggestion, 'source'>[] };
-    return parsed.recipes.map((r) => ({ ...r, source: 'ki' as const }));
+    return parsed.recipes.map((r) => ({ ...r, dish: dishKind(r.name, r.dish), source: 'ki' as const }));
   } catch {
     throw new AiError('Die Antwort der KI war unvollständig.', 'other');
   }

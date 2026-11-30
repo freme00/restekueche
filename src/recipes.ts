@@ -22,7 +22,30 @@ export const CUISINES: { key: CuisineKey; label: string }[] = [
   { key: 'orientalisch', label: 'Orientalisch' },
 ];
 
+/** Standard-Grundausstattung; der Nutzer kann sie in der App beliebig ändern. */
 export const BASICS = ['Salz', 'Pfeffer', 'Öl', 'Zucker', 'Mehl'];
+
+/** Welche Zeichnung zu einem Gericht passt. */
+export type DishKind = 'pfanne' | 'nudeln' | 'schale' | 'topf' | 'fladen' | 'salat' | 'brot' | 'ofen';
+export const DISH_KINDS: DishKind[] = ['pfanne', 'nudeln', 'schale', 'topf', 'fladen', 'salat', 'brot', 'ofen'];
+
+const DISH_WORDS: [DishKind, RegExp][] = [
+  ['salat', /salat|bowl mit couscous|tabouleh|couscous/],
+  ['nudeln', /nudel|pasta|spaghetti|penne|fusilli|ramen|udon|lasagne|gnocchi|makkaroni|spätzle|tagliatelle|linguine/],
+  ['fladen', /quesadilla|tortilla|wrap|pfannkuchen|crêpe|crepe|pancake|fladen|taco|burrito|omelett|pizza/],
+  ['brot', /brot|bruschetta|toast|sandwich|stulle|crostini/],
+  ['ofen', /ofen|auflauf|gratin|überbacken|gebacken|blech|feta/],
+  ['topf', /suppe|eintopf|chili|dal|curry|eintopf|brühe|stew|gulasch|ragout|minestrone|porridge|risotto/],
+  ['schale', /reis|bowl|schale|bibimbap|congee/],
+  ['pfanne', /pfanne|frittata|shakshuka|rührei|spiegelei|bratkartoffel|gebraten|omelette|hash|röst/],
+];
+
+/** Sucht anhand des Namens eine passende Zeichnung. Ein gültiger Hinweis (z. B. von der KI) hat Vorrang. */
+export function dishKind(name: string, hint?: string): DishKind {
+  if (hint && (DISH_KINDS as string[]).includes(hint)) return hint as DishKind;
+  const n = name.toLowerCase();
+  return DISH_WORDS.find(([, re]) => re.test(n))?.[0] ?? 'pfanne';
+}
 
 export function cuisineLabel(key: CuisineKey): string {
   return CUISINES.find((c) => c.key === key)?.label ?? key;
@@ -39,6 +62,7 @@ export interface Suggestion {
   missing: string[];
   basics: string[];
   steps: string[];
+  dish: DishKind;
   source: 'ki' | 'sammlung';
 }
 
@@ -140,7 +164,8 @@ export function hasIngredient(pantry: string[], ingredient: string): boolean {
 export interface MatchOptions {
   cuisine: CuisineKey;
   maxMinutes: number; // 0 = egal
-  basicsAvailable: boolean;
+  /** Grundausstattung, die immer da ist (z. B. Salz, Öl, Reis) */
+  basics: string[];
   limit?: number;
 }
 
@@ -149,17 +174,25 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
   return DB.filter((r) => opts.cuisine === 'alle' || r.cuisine === opts.cuisine)
     .filter((r) => !opts.maxMinutes || r.time <= opts.maxMinutes)
     .map((r) => {
-      const used = [...r.required, ...r.optional].filter((x) => hasIngredient(pantry, x));
-      const missing = r.required.filter((x) => !hasIngredient(pantry, x));
-      // Ohne Basics fehlen diese zusätzlich
-      const missingBasics = opts.basicsAvailable ? [] : r.basics.filter((b) => !hasIngredient(pantry, b.toLowerCase()));
-      const score = (r.required.length - missing.length) / r.required.length + used.length * 0.1 - missingBasics.length * 0.2;
-      return { r, used, missing: [...missing, ...missingBasics], score };
+      const inPantry = (x: string) => hasIngredient(pantry, x);
+      const inBasics = (x: string) => hasIngredient(opts.basics, x);
+      const used = [...r.required, ...r.optional].filter(inPantry);
+      const missing = r.required.filter((x) => !inPantry(x) && !inBasics(x));
+      // Zutaten, die aus der Grundausstattung kommen
+      const fromBasics = [
+        ...[...r.required, ...r.optional].filter((x) => !inPantry(x) && inBasics(x)).map(cap),
+        ...r.basics.filter((b) => !inPantry(b.toLowerCase()) && inBasics(b.toLowerCase())),
+      ];
+      const missingBasics = r.basics.filter((b) => !inPantry(b.toLowerCase()) && !inBasics(b.toLowerCase()));
+      const covered = r.required.length - missing.length;
+      const score = covered / r.required.length + used.length * 0.1 - missingBasics.length * 0.2;
+      return { r, used, fromBasics, missing: [...missing, ...missingBasics], score };
     })
-    .filter((x) => x.missing.length <= 1 && x.r.required.some((q) => hasIngredient(pantry, q)))
+    // Mindestens eine Pflichtzutat muss da sein und mindestens ein Rest muss verwendet werden
+    .filter((x) => x.missing.length <= 1 && x.used.length > 0 && x.r.required.some((q) => hasIngredient([...pantry, ...opts.basics], q)))
     .sort((a, b) => b.score - a.score)
     .slice(0, opts.limit ?? 6)
-    .map(({ r, used, missing }) => ({
+    .map(({ r, used, fromBasics, missing }) => ({
       name: r.name,
       cuisine: cuisineLabel(r.cuisine),
       timeMinutes: r.time,
@@ -167,8 +200,9 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       why: missing.length ? `Fast alles da, nur ${cap(missing[0])} fehlt.` : 'Alles Nötige ist da.',
       used: used.map(cap),
       missing: missing.map(cap),
-      basics: opts.basicsAvailable ? r.basics : [],
+      basics: fromBasics,
       steps: r.steps,
+      dish: dishKind(r.name),
       source: 'sammlung' as const,
     }));
 }

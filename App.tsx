@@ -14,12 +14,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { DishArt } from './src/DishArt';
 import { HeroIllustration, PlateIllustration } from './src/Illustration';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, matchLocal, Suggestion } from './src/recipes';
@@ -60,7 +61,8 @@ function Main() {
   const [input, setInput] = useState('');
   const [cuisine, setCuisine] = useState<CuisineKey>('alle');
   const [maxMinutes, setMaxMinutes] = useState(0);
-  const [basicsAvailable, setBasicsAvailable] = useState(true);
+  const [basics, setBasics] = useState<string[]>(BASICS);
+  const [open, setOpen] = useState<number | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -76,7 +78,7 @@ function Main() {
         setPantry(st.pantry);
         setCuisine(st.cuisine);
         setMaxMinutes(st.maxMinutes);
-        setBasicsAvailable(st.basicsAvailable);
+        setBasics(st.basics ?? (st.basicsAvailable === false ? [] : BASICS));
       }
       setApiKey(k);
       setLoaded(true);
@@ -84,8 +86,8 @@ function Main() {
   }, []);
 
   useEffect(() => {
-    if (loaded) saveState({ pantry, cuisine, maxMinutes, basicsAvailable });
-  }, [loaded, pantry, cuisine, maxMinutes, basicsAvailable]);
+    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics });
+  }, [loaded, pantry, cuisine, maxMinutes, basics]);
 
   function go(next: Step) {
     setStep(next);
@@ -118,7 +120,8 @@ function Main() {
   async function findRecipes(minutes: number) {
     setMaxMinutes(minutes);
     go(3);
-    const opts = { cuisine, maxMinutes: minutes, basicsAvailable };
+    const opts = { cuisine, maxMinutes: minutes, basics };
+    setOpen(null);
     if (!apiKey && Platform.OS !== 'web') {
       setResults(matchLocal(pantry, opts));
       setNote('Aus der eingebauten Sammlung. Hinterlege in den Einstellungen einen API-Schlüssel für KI-Rezepte.');
@@ -220,10 +223,7 @@ function Main() {
                   <Text style={s.link}>Alle entfernen</Text>
                 </Pressable>
               )}
-              <View style={s.switchRow}>
-                <Text style={s.switchText}>{BASICS.join(', ')} sind da</Text>
-                <Switch value={basicsAvailable} onValueChange={setBasicsAvailable} trackColor={{ true: C.red, false: '#D9CFB6' }} />
-              </View>
+              <Basics items={basics} onChange={setBasics} />
             </>
           )}
 
@@ -293,7 +293,16 @@ function Main() {
                   <Text style={s.empty}>Mit diesen Zutaten passt nichts. Versuch eine andere Küche oder trag mehr ein.</Text>
                 </View>
               )}
-              {!busy && results?.map((r, i) => <RecipeCard key={r.name + i} r={r} n={i + 1} />)}
+              {!busy && !!results?.length && (
+                <>
+                  <Text style={s.note}>Tipp auf ein Gericht, um die Zubereitung zu sehen.</Text>
+                  <View style={s.grid}>
+                    {results.map((r, i) => (
+                      <DishTile key={r.name + i} r={r} n={i + 1} onPress={() => setOpen(i)} />
+                    ))}
+                  </View>
+                </>
+              )}
             </>
           )}
         </ScrollView>
@@ -319,6 +328,8 @@ function Main() {
         </View>
       </KeyboardAvoidingView>
 
+      <RecipeDetail r={open != null ? results?.[open] ?? null : null} n={(open ?? 0) + 1} onClose={() => setOpen(null)} />
+
       <Settings
         visible={settingsOpen}
         apiKey={apiKey}
@@ -342,49 +353,148 @@ function Section({ n, title, big }: { n: string; title: string; big?: boolean })
   );
 }
 
-function RecipeCard({ r, n }: { r: Suggestion; n: number }) {
-  const [open, setOpen] = useState(false);
+/** Grundausstattung: was immer im Haus ist. Eingeklappt nur eine Zeile, aufgeklappt bearbeitbar. */
+function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  function add() {
+    const parts = text.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    setText('');
+    const next = [...items];
+    for (const x of parts) if (!next.some((y) => y.toLowerCase() === x.toLowerCase())) next.push(x);
+    onChange(next);
+  }
+  const isDefault = items.length === BASICS.length && items.every((x, i) => x === BASICS[i]);
   return (
-    <View style={s.card}>
-      <Text style={s.part}>Rezept {n}</Text>
-      <Text style={s.h3}>{r.name.toUpperCase()}</Text>
-      <View style={s.metaBar}>
-        <Text style={s.metaCell} numberOfLines={1}>
-          {r.cuisine}
-        </Text>
-        <View style={s.tocDivider} />
-        <Text style={s.metaCell}>{r.timeMinutes} Min</Text>
-        <View style={s.tocDivider} />
-        <Text style={s.metaCell} numberOfLines={1}>
-          {r.portions}
-        </Text>
-      </View>
-      {!!r.why && <Text style={s.why}>{r.why}</Text>}
-      <View style={{ marginTop: 6 }}>
-        {r.used.map((x, i) => (
-          <Text key={'u' + i} style={s.ing}>
-            <Text style={{ color: C.red }}>●  </Text>
-            {x}
-          </Text>
-        ))}
-        {r.missing.map((x, i) => (
-          <Text key={'m' + i} style={[s.ing, { color: C.red }]}>
-            ○  {x} <Text style={{ color: C.mut, fontFamily: F.italic }}>fehlt</Text>
-          </Text>
-        ))}
-        {r.basics.length > 0 && <Text style={[s.ing, { color: C.mut, fontFamily: F.italic }]}>dazu {r.basics.join(', ')}</Text>}
-      </View>
-      <Pressable onPress={() => setOpen((o) => !o)} style={s.linkBtn} hitSlop={8}>
-        <Text style={s.link}>{open ? 'Zubereitung ausblenden' : 'Zubereitung zeigen'}</Text>
+    <View style={s.basics}>
+      <Pressable onPress={() => setEditing((e) => !e)} style={s.basicsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.basicsTitle}>IMMER IM HAUS</Text>
+          {!editing && (
+            <Text style={s.basicsList} numberOfLines={2}>
+              {items.length ? items.join(', ') : 'Nichts, nur Wasser'}
+            </Text>
+          )}
+        </View>
+        <Text style={s.link}>{editing ? 'Fertig' : 'Bearbeiten'}</Text>
       </Pressable>
-      {open &&
-        r.steps.map((st, i) => (
-          <View key={i} style={s.stepRow}>
-            <Text style={s.stepNo}>{i + 1}</Text>
-            <Text style={s.step}>{st}</Text>
+      {editing && (
+        <>
+          <Text style={[s.note, { textAlign: 'left' }]}>Was du sowieso immer da hast, z. B. Nudeln, Reis oder Gewürze. Antippen entfernt.</Text>
+          <View style={[s.chips, { justifyContent: 'flex-start' }]}>
+            {items.map((x, i) => (
+              <Pressable key={x + i} style={s.chipLine} onPress={() => onChange(items.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`}>
+                <Text style={s.chipText} numberOfLines={1}>
+                  {x}
+                </Text>
+                <Text style={s.chipX}>×</Text>
+              </Pressable>
+            ))}
           </View>
-        ))}
+          <View style={[s.addRow, { marginTop: 10 }]}>
+            <TextInput
+              style={[s.input, { flex: 1 }]}
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={add}
+              placeholder="z. B. Nudeln, Reis, Paprikapulver"
+              placeholderTextColor={C.mut}
+              returnKeyType="done"
+              submitBehavior="submit"
+            />
+            <Pressable style={s.addBtn} onPress={add} accessibilityLabel="Zur Grundausstattung hinzufügen">
+              <Text style={s.addBtnText}>+</Text>
+            </Pressable>
+          </View>
+          {!isDefault && (
+            <Pressable onPress={() => onChange(BASICS)} style={s.linkBtn} hitSlop={8}>
+              <Text style={[s.link, { color: C.mut }]}>Auf Standard zurücksetzen</Text>
+            </Pressable>
+          )}
+        </>
+      )}
     </View>
+  );
+}
+
+/** Ein Rezeptvorschlag als Zeichnung; Antippen öffnet die Zubereitung. */
+function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => void }) {
+  const { width } = useWindowDimensions();
+  const tileW = Math.floor((Math.min(width, 520) - 44 - 14) / 2);
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.tile, { width: tileW }, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`${r.name}, Zubereitung öffnen`}>
+      <DishArt kind={r.dish} width={tileW} height={Math.round(tileW * 0.75)} />
+      <Text style={s.part}>Rezept {n}</Text>
+      <Text style={s.tileName} numberOfLines={3}>
+        {r.name.toUpperCase()}
+      </Text>
+      <Text style={s.tileMeta} numberOfLines={1}>
+        {r.timeMinutes} Min · {r.cuisine}
+      </Text>
+      {r.missing.length > 0 && (
+        <Text style={[s.tileMeta, { color: C.red }]} numberOfLines={1}>
+          fehlt: {r.missing.join(', ')}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** Aufgeschlagene Rezeptseite mit Zutaten und Zubereitungsschritten. */
+function RecipeDetail({ r, n, onClose }: { r: Suggestion | null; n: number; onClose: () => void }) {
+  return (
+    <Modal visible={!!r} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      {r && (
+        <View style={{ flex: 1, backgroundColor: C.bg }}>
+          <View style={s.detailBar}>
+            <Text style={s.part}>Rezept {n}</Text>
+            <Pressable onPress={onClose} hitSlop={10} style={s.tocBtn} accessibilityLabel="Rezept schließen">
+              <Text style={s.link}>Schließen</Text>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={[s.page, { paddingBottom: 48 }]}>
+            <View style={{ alignItems: 'center', marginTop: 8 }}>
+              <DishArt kind={r.dish} width={240} height={180} />
+            </View>
+            <Text style={s.h3}>{r.name.toUpperCase()}</Text>
+            <View style={s.metaBar}>
+              <Text style={s.metaCell} numberOfLines={1}>
+                {r.cuisine}
+              </Text>
+              <View style={s.tocDivider} />
+              <Text style={s.metaCell}>{r.timeMinutes} Min</Text>
+              <View style={s.tocDivider} />
+              <Text style={s.metaCell} numberOfLines={1}>
+                {r.portions}
+              </Text>
+            </View>
+            {!!r.why && <Text style={s.why}>{r.why}</Text>}
+
+            <Text style={s.detailHead}>ZUTATEN</Text>
+            {r.used.map((x, i) => (
+              <Text key={'u' + i} style={s.ing}>
+                <Text style={{ color: C.red }}>●  </Text>
+                {x}
+              </Text>
+            ))}
+            {r.missing.map((x, i) => (
+              <Text key={'m' + i} style={[s.ing, { color: C.red }]}>
+                ○  {x} <Text style={{ color: C.mut, fontFamily: F.italic }}>fehlt</Text>
+              </Text>
+            ))}
+            {r.basics.length > 0 && <Text style={[s.ing, { color: C.mut, fontFamily: F.italic }]}>aus dem Vorrat: {r.basics.join(', ')}</Text>}
+
+            <Text style={s.detailHead}>ZUBEREITUNG</Text>
+            {r.steps.map((st, i) => (
+              <View key={i} style={s.stepRow}>
+                <Text style={s.stepNo}>{i + 1}</Text>
+                <Text style={s.step}>{st}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+    </Modal>
   );
 }
 
@@ -515,23 +625,32 @@ const s = StyleSheet.create({
   optOn: { backgroundColor: C.red, borderColor: C.red },
   optText: { fontFamily: F.body, fontSize: 15, color: C.ink },
   optTextOn: { color: C.paper },
-  switchRow: {
+  basics: { marginTop: 26, borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingVertical: 10 },
+  basicsHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  basicsTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 24, color: C.ink, paddingTop: 2 },
+  basicsList: { fontFamily: F.italic, fontSize: 14, color: C.mut, marginTop: 2 },
+  chipLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 26,
-    gap: 12,
-    borderTopWidth: HAIRLINE,
-    borderBottomWidth: HAIRLINE,
+    maxWidth: '100%',
+    borderRadius: 999,
+    borderWidth: HAIRLINE,
     borderColor: C.line,
-    paddingVertical: 10,
+    paddingVertical: 6,
+    paddingLeft: 13,
+    paddingRight: 10,
+    gap: 6,
   },
-  switchText: { flex: 1, fontFamily: F.body, fontSize: 15, color: C.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22, marginTop: 14 },
+  tile: { alignItems: 'center', paddingBottom: 6, borderBottomWidth: HAIRLINE, borderColor: C.line },
+  tileName: { fontFamily: F.display, fontSize: 24, lineHeight: 25, color: C.red, textAlign: 'center', marginTop: 2, paddingTop: 3 },
+  tileMeta: { fontFamily: F.italic, fontSize: 13, color: C.mut, textAlign: 'center', marginTop: 4 },
+  detailBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6, borderBottomWidth: HAIRLINE, borderColor: C.line, marginHorizontal: 0 },
+  detailHead: { fontFamily: F.display, fontSize: 26, lineHeight: 28, color: C.ink, marginTop: 24, marginBottom: 4, paddingTop: 2, borderBottomWidth: HAIRLINE, borderColor: C.line, paddingBottom: 4 },
   primary: { backgroundColor: C.red, borderRadius: 2, minHeight: 56, alignItems: 'center', justifyContent: 'center', marginTop: 26 },
   primaryText: { fontFamily: F.display, color: C.paper, fontSize: 26, letterSpacing: 0.5 },
   src: { fontFamily: F.italic, fontSize: 13, color: C.mut, marginTop: 8, textAlign: 'center' },
   note: { fontFamily: F.body, fontSize: 14, color: C.mut, marginVertical: 6, lineHeight: 20, textAlign: 'center' },
-  card: { marginTop: 22, paddingTop: 20, borderTopWidth: HAIRLINE, borderColor: C.line },
   h3: { fontFamily: F.display, fontSize: 34, lineHeight: 35, color: C.red, textAlign: 'center', marginTop: 4, paddingTop: 4 },
   metaBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderTopWidth: HAIRLINE, borderBottomWidth: HAIRLINE, borderColor: C.line, minHeight: 36, marginTop: 12 },
   metaCell: { fontFamily: F.body, fontSize: 13, color: C.ink, flexShrink: 1 },

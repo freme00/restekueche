@@ -11,7 +11,10 @@ export interface SavedState {
   pantry: string[];
   cuisine: CuisineKey;
   maxMinutes: number;
-  basicsAvailable: boolean;
+  /** Grundausstattung; fehlt in alten Speicherständen */
+  basics?: string[];
+  /** alt: nur noch zum Übernehmen alter Speicherstände */
+  basicsAvailable?: boolean;
 }
 
 export async function loadState(): Promise<SavedState | null> {
