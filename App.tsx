@@ -82,6 +82,9 @@ function Main() {
   const { wide } = lay;
   const midWide = wide && lay.inner < 1000; // schmales Mac-Fenster
   const stackHero = midWide || lay.width < 360; // Unterzeile unter die Überschrift
+  // Startseite: Pfanne und kleine Köchin nebeneinander, gleiche Höhe
+  const colW = wide ? Math.min(520, (lay.inner - 64) / 2) : lay.inner;
+  const heroH = Math.round(Math.min(150 * lay.hs, (colW - 14 + 20) / 4.01));
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
   const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 330 : 450)) * 1.5)));
   const [step, setStep] = useState<Step>(0);
@@ -269,7 +272,10 @@ function Main() {
           <View style={CENTER}>
           <View style={s.tocBar}>
             <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn} accessibilityLabel="Zum Anfang">
-              <Text style={s.brand}>RESTEKÜCHE</Text>
+              <Text style={s.brand} accessibilityLabel="Vickys Resteküche">
+                <Text style={s.brandPre}>Vickys </Text>
+                RESTEKÜCHE
+              </Text>
             </Pressable>
             {Platform.OS !== 'web' && (
               <Pressable onPress={() => setSettingsOpen(true)} style={[s.tocBtn, { alignItems: 'flex-end' }]} accessibilityLabel="Einstellungen" hitSlop={8}>
@@ -330,10 +336,13 @@ function Main() {
             {step === 0 && (
               <View style={wide ? s.cols : undefined}>
                 <View style={wide ? s.colLeft : undefined}>
-                <View style={s.heroArt}>
+                <View style={[s.heroArt, { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 14 }]}>
                   <HoverShift rotate={-2} scale={1.03}>
-                    <HeroIllustration width={Math.round((midWide ? 360 : wide ? 460 : 340) * lay.hs)} height={Math.round((midWide ? 148 : wide ? 190 : 140) * lay.hs)} />
+                    <HeroIllustration width={Math.round(heroH * 2.43)} height={heroH} />
                   </HoverShift>
+                  <View style={{ opacity: 0.92 }}>
+                    <KitchenScene mini width={Math.round(heroH * 1.58)} />
+                  </View>
                 </View>
                 <View style={[s.hero, stackHero && { flexDirection: 'column', gap: 4 }]}>
                   <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 84, lineHeight: 80 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 84 : 104) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 80 : 96) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
@@ -1091,6 +1100,7 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
     paddingTop: 4,
   },
+  brandPre: { fontFamily: F.italic, fontSize: 22, letterSpacing: 0, color: C.red },
   tocLabel: { fontFamily: F.italic, fontSize: 14, color: C.mut },
   tocDivider: {
     width: HAIRLINE,

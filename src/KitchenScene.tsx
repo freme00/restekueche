@@ -33,18 +33,22 @@ const CARROT = '#E8893A';
 const GREEN = '#7FA05A';
 const TILE = '#E8DDC2';
 
-function Layer({ w, h, children }: { w: number; h: number; children: ReactNode }) {
+function Layer({ w, h, vb, children }: { w: number; h: number; vb: string; children: ReactNode }) {
   return (
-    <Svg width={w} height={h} viewBox={`0 0 ${VB_W} ${VB_H}`} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width={w} height={h} viewBox={vb} style={StyleSheet.absoluteFill} pointerEvents="none">
       {children}
     </Svg>
   );
 }
 
-export function KitchenScene({ width = 300 }: { width?: number }) {
+export function KitchenScene({ width = 300, mini = false }: { width?: number; mini?: boolean }) {
+  // mini: nur die Köchin am Brett, ohne Küche drumherum (dezent für die Startseite)
+  const [ox, oy, vw, vh] = mini ? [14, 12, 164, 104] : [0, 0, VB_W, VB_H];
+  const vb = `${ox} ${oy} ${vw} ${vh}`;
   const w = width;
-  const h = (width * VB_H) / VB_W;
-  const k = w / VB_W; // Pixel pro viewBox-Einheit
+  const h = (width * vh) / vw;
+  const k = w / vw; // Pixel pro viewBox-Einheit
+  const px = (x: number, y: number) => `${(x - ox) * k}px ${(y - oy) * k}px`;
   const chop = useRef(new Animated.Value(0)).current;
   const steam = useRef(new Animated.Value(0)).current;
   const sway = useRef(new Animated.Value(0)).current;
@@ -91,12 +95,14 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
   const heartO = heart.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 1, 1, 0] });
   const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
   const full = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };
-  const headTf = { transformOrigin: `${108 * k}px ${60 * k}px`, transform: [{ rotate: headRot }] };
+  const headTf = { transformOrigin: px(108, 60), transform: [{ rotate: headRot }] };
 
   return (
     <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
+      {!mini && (
+        <>
       {/* ---------- Hintergrund ---------- */}
-      <Layer w={w} h={h}>
+      <Layer w={w} h={h} vb={vb}>
         {/* Wandfarbe hinter der Arbeitsplatte, Metro-Fliesen im Versatz */}
         <Rect x="8" y="56" width="224" height="56" fill="#F3E6D8" />
         {[56, 64, 72, 80, 88, 96, 104].map((y) => (
@@ -188,8 +194,8 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       </Layer>
 
       {/* Pendelleuchte, schwingt ganz leicht */}
-      <Animated.View style={[full, { transformOrigin: `${76 * k}px 0px`, transform: [{ rotate: lampRot }] }]} pointerEvents="none">
-        <Layer w={w} h={h}>
+      <Animated.View style={[full, { transformOrigin: px(76, 0), transform: [{ rotate: lampRot }] }]} pointerEvents="none">
+        <Layer w={w} h={h} vb={vb}>
           <Ellipse cx="76" cy="34" rx="16" ry="10" fill="#FFE7A8" opacity={0.28} />
           <Path d="M76 0 L76 15" stroke={C.ink} strokeWidth={0.8} />
           <Path d="M67 26 Q67 15 76 15 Q85 15 85 26 Z" fill={BRASS} />
@@ -198,9 +204,11 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         </Layer>
       </Animated.View>
 
+            </>
+      )}
       {/* Haarknoten hinten (bewegt sich mit dem Kopf) */}
       <Animated.View style={[full, headTf]} pointerEvents="none">
-        <Layer w={w} h={h}>
+        <Layer w={w} h={h} vb={vb}>
           {/* weicher, voller Dutt auf dem Oberkopf */}
           <Path d="M100.8 31 Q99.6 25.6 103 22.2 Q106.4 19.2 110.8 20 Q115.8 21.2 116.2 26 Q116.4 29.6 114.6 31 Z" fill={HAIR} />
           <Path d="M103.4 25.6 Q106.4 21.6 111.8 22.4 Q114.6 23.2 115.2 25.6 Q112.6 24 108.8 24.2 Q105.6 24.6 103.4 25.6 Z" fill={HAIR_DARK} opacity={0.5} />
@@ -211,7 +219,7 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       </Animated.View>
 
       {/* Körper: weiße Bluse mit Kragen, dunkelgrüner Strickpullunder, feine Goldkette */}
-      <Layer w={w} h={h}>
+      <Layer w={w} h={h} vb={vb}>
         <Path d="M104 54 L112 54 L112 66 L104 66 Z" fill={SKIN} />
         <Path d="M90 76 Q90 66 100 64 L116 64 Q126 66 126 76 L127 112 L89 112 Z" fill={SHIRT} />
         <Path d="M95 67 Q100 65 103 65 L108 84 L113 65 Q116 65 121 67 Q124 70 124 77 L125 112 L91 112 L92 77 Q92 70 95 67 Z" fill={VEST} />
@@ -236,7 +244,8 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       </Layer>
 
       {/* Vordergrund: Brett, Möhre, Schüssel */}
-      <Layer w={w} h={h}>
+      <Layer w={w} h={h} vb={vb}>
+        {mini && <Path d="M16 112.6 L176 112.6" stroke={C.line} strokeWidth={0.8} />}
         {/* Schüssel mit Tomaten links */}
         <Ellipse cx="36" cy="112" rx="18" ry="2" fill={C.pink} />
         <Circle cx="30" cy="98" r="5.5" fill={C.red} />
@@ -265,31 +274,35 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       </Layer>
 
 
+      {!mini && (
+        <>
       {/* Dampf und Herzchen aus dem Topf */}
       <Animated.View style={[full, { opacity: steamO, transform: [{ translateY: steamY }] }]} pointerEvents="none">
-        <Layer w={w} h={h}>
+        <Layer w={w} h={h} vb={vb}>
           <Path d="M190 74 c-4 -4 4 -8 0 -12 c-3 -3 2 -6 1 -8" stroke={C.red} strokeWidth={1.8} strokeLinecap="round" fill="none" />
           <Path d="M202 72 c-4 -4 4 -8 0 -12 c-3 -3 2 -6 1 -8" {...line} strokeWidth={1.3} />
           <Path d="M214 74 c-4 -4 4 -8 0 -12" {...line} strokeWidth={1.3} />
         </Layer>
       </Animated.View>
       <Animated.View
-        style={[full, { opacity: heartO, transformOrigin: `${207 * k}px ${66 * k}px`, transform: [{ translateY: heartY }, { translateX: heartX }, { scale: heartS }] }]}
+        style={[full, { opacity: heartO, transformOrigin: px(207, 66), transform: [{ translateY: heartY }, { translateX: heartX }, { scale: heartS }] }]}
         pointerEvents="none"
       >
-        <Layer w={w} h={h}>
+        <Layer w={w} h={h} vb={vb}>
           <Path d="M207 70 C200 64 201 58 205 58 Q207 58 207 61 Q207 58 209 58 C213 58 214 64 207 70 Z" fill={C.red} />
         </Layer>
       </Animated.View>
       {/* Deckel */}
       <Animated.View style={full} pointerEvents="none">
-        <Layer w={w} h={h}>
+        <Layer w={w} h={h} vb={vb}>
           <Path d="M175 84 Q200 72 225 84 Z" fill="#C93F30" />
           <Path d="M184 80 Q200 75 216 80" stroke="#FFFFFF" strokeWidth={0.9} fill="none" opacity={0.35} />
           <Circle cx="200" cy="75" r="2.6" fill={BRASS} />
         </Layer>
       </Animated.View>
 
+            </>
+      )}
       {/* Möhrenscheiben hüpfen */}
       {[
         { x: 159, d: 8 },
@@ -297,7 +310,7 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         { x: 171, d: 6 },
       ].map((p, i) => (
         <Animated.View key={i} style={[full, { transform: [{ translateY: hop(p.d) }] }]} pointerEvents="none">
-          <Layer w={w} h={h}>
+          <Layer w={w} h={h} vb={vb}>
             <Ellipse cx={p.x} cy="101.5" rx="3" ry="2.4" fill={CARROT} />
             <Ellipse cx={p.x} cy="101.5" rx="3" ry="2.4" {...line} strokeWidth={1} />
             <Circle cx={p.x} cy="101.5" r="0.8" fill="#F6B57A" />
@@ -308,7 +321,7 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
 
       {/* Kopf ohne Gesicht: Haare locker nach hinten zum Knoten, lose Strähnen vorn, kleine Silberohrringe */}
       <Animated.View style={[full, headTf]} pointerEvents="none">
-        <Layer w={w} h={h}>
+        <Layer w={w} h={h} vb={vb}>
           <Ellipse cx="108" cy="44" rx="10" ry="12.5" fill={SKIN} />
           <Path d="M101 54 Q108 59 115 54" stroke={SKIN_SHADE} strokeWidth={1} fill="none" opacity={0.6} />
           <Path d="M97.6 50 q-0.8 2.6 1 3.4 q1.8 -0.8 1 -3.4" stroke={SILVER} strokeWidth={0.7} fill="none" />
@@ -325,8 +338,8 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       </Animated.View>
 
       {/* rechter Arm mit Messer: schneidet ruhig */}
-      <Animated.View style={[full, { transformOrigin: `${120 * k}px ${68 * k}px`, transform: [{ rotate: armRot }] }]} pointerEvents="none">
-        <Layer w={w} h={h}>
+      <Animated.View style={[full, { transformOrigin: px(120, 68), transform: [{ rotate: armRot }] }]} pointerEvents="none">
+        <Layer w={w} h={h} vb={vb}>
           <Path d="M122 70 Q127 78 126.5 86" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
           <Path d="M126.5 86 Q127 91 128.6 94.6" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
           <Path d="M124 76 Q126 81 125.6 85" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
