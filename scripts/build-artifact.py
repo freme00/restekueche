@@ -17,7 +17,7 @@ for path in sorted(set(re.findall(r'"(/assets/[^"]+\.ttf)"', js))):
 js = js.replace('</script', '<\\/script')
 page = ('<title>Resteküche</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
         '<style>html,body{height:100%;background:#F7F0DC}body{overflow:hidden}'
-        '#root{display:flex;height:100%;flex:1;max-width:520px;margin:0 auto;box-shadow:0 0 0 1px #e6dcc2}</style>\n'
+        '#root{display:flex;height:100%;flex:1}</style>\n'
         '<div id="root"></div>\n<script>\n' + js + '\n</script>\n')
 open('dist/restekueche-app.html', 'w').write(page)
 print('dist/restekueche-app.html', len(page) // 1024, 'KB')

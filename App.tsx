@@ -58,7 +58,23 @@ export default function App() {
   );
 }
 
+/** Breite Fenster (Mac) bekommen ein mehrspaltiges Layout, schmale (iPhone) bleiben einspaltig. */
+const MAXW = 1160;
+function useLayout() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 860;
+  const pad = wide ? 48 : 22;
+  const inner = Math.min(width, MAXW + pad * 2) - pad * 2;
+  return { width, wide, pad, inner };
+}
+const CENTER = { width: '100%' as const, maxWidth: MAXW, alignSelf: 'center' as const };
+
 function Main() {
+  const lay = useLayout();
+  const { wide } = lay;
+  const cols = lay.inner >= 640 ? 3 : 2;
+  const tileGap = wide ? 32 : 14;
+  const tileW = Math.min(320, Math.floor((lay.inner - tileGap * (cols - 1)) / cols));
   const [step, setStep] = useState<Step>(0);
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
@@ -220,7 +236,8 @@ function Main() {
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.headerWrap}>
+        <View style={[s.headerWrap, { paddingHorizontal: lay.pad }]}>
+          <View style={CENTER}>
           <View style={s.tocBar}>
             <Pressable onPress={() => go(0)} hitSlop={8} style={s.tocBtn} accessibilityLabel="Zum Anfang">
               <Text style={s.brand}>RESTEKÜCHE</Text>
@@ -264,22 +281,26 @@ function Main() {
               />
             )}
           </View>
+          </View>
         </View>
 
-        <ScrollView ref={scrollRef} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-          <Animated.View style={{ opacity: fade, transform: [{ translateX: slide }] }}>
+        <ScrollView ref={scrollRef} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }]} keyboardShouldPersistTaps="handled">
+          <Animated.View style={[CENTER, { opacity: fade, transform: [{ translateX: slide }] }]}>
             {step === 0 && (
-              <>
+              <View style={wide ? s.cols : undefined}>
+                <View style={wide ? s.colLeft : undefined}>
                 <View style={s.heroArt}>
                   <HoverShift rotate={-2} scale={1.03}>
-                    <HeroIllustration width={340} height={140} />
+                    <HeroIllustration width={wide ? 460 : 340} height={wide ? 190 : 140} />
                   </HoverShift>
                 </View>
                 <View style={s.hero}>
-                  <Text style={s.h1}>{'WAS IST\nNOCH DA?'}</Text>
+                  <Text style={[s.h1, wide && s.h1Wide]}>{'WAS IST\nNOCH DA?'}</Text>
                   <Text style={s.tagline}>{'Rezepte für\ndie letzten\nReste'}</Text>
                 </View>
                 <Text style={s.lead}>Trag ein, was noch übrig ist, auch wenn es nach wenig aussieht. Daraus wird ein Essen.</Text>
+                </View>
+                <View style={wide ? s.colRight : undefined}>
 
                 <View onLayout={(e) => (inputY.current = e.nativeEvent.layout.y)}>
                 <Section n="Erster Gang" title="Die letzten Schätze" />
@@ -359,14 +380,15 @@ function Main() {
                 </View>
 
                 <Basics items={basics} onChange={setBasics} />
-              </>
+                </View>
+              </View>
             )}
 
             {step === 1 && (
               <>
                 <Section first n="Zweiter Gang" title="Wohin geht die Reise?" big />
                 <Text style={s.note}>Such dir ein Ziel aus, die Reste kommen mit.</Text>
-                <View style={s.list}>
+                <View style={[s.list, wide && s.listWide]}>
                   {CUISINES.map((c) => (
                     <Row
                       key={c.key}
@@ -378,6 +400,7 @@ function Main() {
                       title={c.label}
                       icon={c.key}
                       active={cuisine === c.key}
+                      w={wide ? '48%' : undefined}
                     />
                   ))}
                 </View>
@@ -390,7 +413,7 @@ function Main() {
                 <Text style={s.note}>
                   {pantry.length} {pantry.length === 1 ? 'Zutat' : 'Zutaten'} · {cuisineName}
                 </Text>
-                <View style={s.list}>
+                <View style={[s.list, wide && s.listWide]}>
                   {TIMES.map((t) => (
                     <Row
                       key={t.l}
@@ -404,6 +427,7 @@ function Main() {
                       sub={t.d}
                       icon={`zeit${t.v}` as 'zeit20'}
                       active={maxMinutes === t.v}
+                      w={wide ? '31.5%' : undefined}
                     />
                   ))}
                 </View>
@@ -445,10 +469,10 @@ function Main() {
                 {!busy && !!results?.length && (
                   <>
                     <Text style={s.note}>Tipp auf ein Gericht, um die Zubereitung zu sehen.</Text>
-                    <View style={s.grid}>
+                    <View style={[s.grid, { columnGap: tileGap, rowGap: wide ? 36 : 22 }]}>
                       {results.map((r, i) => (
-                        <FadeIn key={r.name + i} delay={i * 110} dy={22} style={results.length === 1 ? { marginHorizontal: 'auto' } : undefined}>
-                          <DishTile r={r} n={i + 1} onPress={() => setOpen(i)} />
+                        <FadeIn key={r.name + i} delay={i * 110} dy={22}>
+                          <DishTile r={r} n={i + 1} w={tileW} onPress={() => setOpen(i)} />
                         </FadeIn>
                       ))}
                     </View>
@@ -459,7 +483,8 @@ function Main() {
           </Animated.View>
         </ScrollView>
 
-        <View style={s.footer}>
+        <View style={[s.footer, { paddingHorizontal: lay.pad }]}>
+          <View style={[CENTER, s.footerInner]}>
           {step > 0 ? (
             <Pressable
               onPress={() => {
@@ -494,6 +519,7 @@ function Main() {
               <Text style={s.primaryText}>Noch mal</Text>
             </Hov>
           )}
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -523,7 +549,7 @@ function Section({ n, title, big, first }: { n: string; title: string; big?: boo
 }
 
 /** Zeile im Inhaltsverzeichnis-Stil; mit Maus wird sie rot, rückt ein und der Pfeil wandert. */
-function Row({ onPress, title, sub, arrow, active, icon }: { onPress: () => void; title: string; sub?: string; arrow: string; active?: boolean; icon?: Parameters<typeof Vignette>[0]['id'] }) {
+function Row({ onPress, title, sub, arrow, active, icon, w }: { onPress: () => void; title: string; sub?: string; arrow: string; active?: boolean; icon?: Parameters<typeof Vignette>[0]['id']; w?: `${number}%` }) {
   const hv = useHover();
   const [h, setH] = useState(false);
   const shift = (px: number) => ({ transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, px] }) }] });
@@ -538,7 +564,7 @@ function Row({ onPress, title, sub, arrow, active, icon }: { onPress: () => void
         setH(false);
         hv.onHoverOut();
       }}
-      style={s.listRow}
+      style={[s.listRow, w && { width: w, paddingHorizontal: 8 }]}
       hoverStyle={{ backgroundColor: '#F3E3CC' }}
     >
       {!!icon && (
@@ -653,9 +679,7 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
 }
 
 /** Ein Rezeptvorschlag als Zeichnung; Antippen öffnet die Zubereitung. */
-function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => void }) {
-  const { width } = useWindowDimensions();
-  const tileW = Math.floor((Math.min(width, 520) - 44 - 14) / 2);
+function DishTile({ r, n, w: tileW, onPress }: { r: Suggestion; n: number; w: number; onPress: () => void }) {
   const press = usePressScale();
   const hv = useHover();
   const lift = hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
@@ -702,8 +726,9 @@ function DishTile({ r, n, onPress }: { r: Suggestion; n: number; onPress: () => 
 
 /** Aufgeschlagene Rezeptseite: wie eine Doppelseite im Kochbuch. */
 function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: number; persons: number; onClose: () => void }) {
-  const { width } = useWindowDimensions();
-  const artW = Math.min(Math.min(width, 520) - 44, 340);
+  const lay = useLayout();
+  const wide = lay.wide;
+  const artW = wide ? 400 : Math.min(lay.inner, 340);
   const no = String(n).padStart(2, '0');
   const ingredients = r
     ? [
@@ -716,9 +741,11 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
     <Modal visible={!!r} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {r && (
         <View style={{ flex: 1, backgroundColor: C.bg }}>
-          <ScrollView contentContainerStyle={[s.page, { paddingTop: 0, paddingBottom: 56 }]}>
+          <ScrollView contentContainerStyle={[s.page, { paddingTop: 0, paddingBottom: 56, paddingHorizontal: lay.pad }]}>
+            <View style={[CENTER, wide && s.dCols]}>
+            <View style={wide ? s.dLeft : undefined}>
             {/* Kopf: rosa Fläche mit großer Nummer und Zeichnung */}
-            <View style={s.dHero}>
+            <View style={[s.dHero, wide ? s.dHeroWide : { marginHorizontal: -lay.pad, paddingHorizontal: lay.pad }]}>
               <View style={s.dHeroBar}>
                 <Text style={s.dBigNo}>{no}</Text>
                 <Text style={s.dKicker}>{'REZEPT\nNUMMER'}</Text>
@@ -761,8 +788,10 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
                 </View>
               ))}
             </View>
+            </View>
 
-            <Section n="Kapitel II" title="So geht’s" />
+            <View style={wide ? s.dRight : undefined}>
+            <Section n="Kapitel II" title="So geht’s" first={wide} />
             {r.steps.map((st, i) => (
               <FadeIn key={i} delay={150 + i * 90} style={[s.dStep, i === r.steps.length - 1 && { borderBottomWidth: 0 }]}>
                 <Text style={s.dStepNo}>{i + 1}</Text>
@@ -776,6 +805,8 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
               <Hov onPress={onClose} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
                 <Text style={s.primaryText}>Zurück zu den Rezepten</Text>
               </Hov>
+            </View>
+            </View>
             </View>
           </ScrollView>
           <Hov onPress={onClose} hitSlop={10} style={s.dClose} accessibilityLabel="Rezept schließen" hoverStyle={s.roundHover}>
@@ -907,10 +938,14 @@ const s = StyleSheet.create({
     color: C.red,
     paddingLeft: 12,
   },
+  footerInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cols: { flexDirection: 'row', alignItems: 'flex-start', gap: 64, marginTop: 12 },
+  colLeft: { flex: 1, maxWidth: 520 },
+  colRight: { flex: 1, paddingTop: 18 },
+  h1Wide: { fontSize: 104, lineHeight: 96 },
+  listWide: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 18 },
   footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: 22,
     paddingVertical: 10,
     borderTopWidth: HAIRLINE,
@@ -1156,8 +1191,7 @@ const s = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 22,
+    justifyContent: 'center',
     marginTop: 14,
   },
   roundHover: { backgroundColor: C.pink },
@@ -1187,6 +1221,10 @@ const s = StyleSheet.create({
     marginTop: 4,
   },
   dHero: { backgroundColor: C.pink, marginHorizontal: -22, paddingHorizontal: 22, paddingBottom: 18, overflow: 'hidden' },
+  dCols: { flexDirection: 'row', alignItems: 'flex-start', gap: 64, paddingTop: 72 },
+  dLeft: { width: 440 },
+  dRight: { flex: 1, paddingTop: 4 },
+  dHeroWide: { marginHorizontal: 0, borderRadius: 4, paddingHorizontal: 20 },
   dHeroBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14 },
   dKicker: { fontFamily: F.semibold, fontSize: 11, lineHeight: 15, letterSpacing: 2.5, color: C.ink },
   dClose: { position: 'absolute', top: 12, right: 16, width: 44, height: 44, borderRadius: 999, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
