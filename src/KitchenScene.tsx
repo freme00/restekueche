@@ -4,7 +4,8 @@ import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { ND, reduceMotion } from './motion';
 import { C } from './theme';
 
-// Ladeanimation: eine Köchin im flächigen Stil (ohne Gesicht, große braune Lockenmähne, Ringelärmel) schnippelt ruhig Möhren,
+// Ladeanimation: eine Köchin im flächigen Stil (ohne Gesicht, dunkelbrauner Haarknoten, weiße Bluse, olivgrüner Pullunder) schnippelt ruhig Möhren
+// in einer gemütlichen Küche (Salbeigrün, Holz, Fotowand, Pendelleuchte),
 // im Topf dampft es, ab und zu steigt ein Herzchen auf.
 // Jede bewegte Teilfigur ist eine eigene SVG-Ebene, die als Ganzes animiert wird (läuft im Browser und auf dem iPhone).
 const VB_W = 240;
@@ -12,12 +13,22 @@ const VB_H = 160;
 const line = { stroke: C.ink, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 const thin = { ...line, strokeWidth: 1.1 };
 const CREAM = '#FFFDF5';
-const HAIR = '#5E4331';
-const HAIR_DARK = '#3A2A1F';
-const HAIR_LIGHT = '#D8B676'; // minimale blonde Strähnchen
-const SKIN = '#B98760';
-const SHIRT = '#F4F1EA';
-const STRIPE = '#1F1B17';
+const HAIR = '#3F2C21';
+const HAIR_DARK = '#241811';
+const HAIR_LIGHT = '#B48A5A'; // ganz feine hellere Strähnchen
+const SKIN = '#D3A07C';
+const SKIN_SHADE = '#B9845F';
+const SHIRT = '#FAF7F0';
+const VEST = '#3E4230'; // dunkles Olivgrün, Strick
+const VEST_RIB = '#555A42';
+const GOLD = '#C9A24A';
+const SILVER = '#C9CDD3';
+const SAGE = '#B5C1A2';
+const SAGE_DARK = '#8E9C7C';
+const BRASS = '#D4AE5A';
+const WOOD = '#D9B07A';
+const WOOD_DARK = '#9C7148';
+const TERRA = '#D27A5A';
 const CARROT = '#E8893A';
 const GREEN = '#7FA05A';
 const TILE = '#E8DDC2';
@@ -70,11 +81,12 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
   }, [chop, steam, sway, heart]);
 
   const armRot = chop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-11deg'] });
+  const lampRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-1.6deg', '1.6deg'] });
   const headRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-2.5deg', '2.5deg'] });
   const hop = (d: number) => chop.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [0, -d * 0.6 * k, 0, 0] });
   const steamY = steam.interpolate({ inputRange: [0, 1], outputRange: [6 * k, -12 * k] });
   const steamO = steam.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [0, 0.9, 0.7, 0] });
-  const heartY = heart.interpolate({ inputRange: [0, 1], outputRange: [0, -34 * k] });
+  const heartY = heart.interpolate({ inputRange: [0, 1], outputRange: [0, -22 * k] });
   const heartX = heart.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 3 * k, 0] });
   const heartO = heart.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 1, 1, 0] });
   const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
@@ -82,99 +94,144 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
   const headTf = { transformOrigin: `${108 * k}px ${60 * k}px`, transform: [{ rotate: headRot }] };
 
   return (
-    <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit brauner Lockenmähne schnippelt Möhren, im Topf dampft es">
+    <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
       {/* ---------- Hintergrund ---------- */}
       <Layer w={w} h={h}>
-        {/* Fliesenspiegel */}
-        {[66, 78, 90, 102].map((y) => (
-          <Path key={y} d={`M8 ${y} L232 ${y}`} stroke={TILE} strokeWidth={1} />
+        {/* Wandfarbe hinter der Arbeitsplatte, Metro-Fliesen im Versatz */}
+        <Rect x="8" y="56" width="224" height="56" fill="#F3E6D8" />
+        {[56, 64, 72, 80, 88, 96, 104].map((y) => (
+          <Path key={'r' + y} d={`M8 ${y} L232 ${y}`} stroke={TILE} strokeWidth={0.9} />
         ))}
-        {Array.from({ length: 19 }, (_, i) => 8 + i * 12).map((x) => (
-          <Path key={x} d={`M${x} 54 L${x} 112`} stroke={TILE} strokeWidth={1} />
+        {[56, 64, 72, 80, 88, 96, 104].flatMap((y, row) =>
+          Array.from({ length: 14 }, (_, i) => 8 + i * 16 + (row % 2 ? 8 : 0))
+            .filter((x) => x < 232)
+            .map((x) => <Path key={`j${y}-${x}`} d={`M${x} ${y} L${x} ${y + 8}`} stroke={TILE} strokeWidth={0.9} />),
+        )}
+
+        {/* Fotowand mit kleinen Polaroids */}
+        {[0, 1, 2].flatMap((row) =>
+          [0, 1, 2, 3].map((col) => {
+            const x = 12 + col * 13 + (row % 2) * 2;
+            const y = 3 + row * 12.5;
+            return (
+              <Path key={`p${row}${col}`} d={`M${x} ${y} h10 v11.5 h-10 Z`} fill={CREAM} stroke="#D9CDB4" strokeWidth={0.6} />
+            );
+          }),
+        )}
+        {[0, 1, 2].flatMap((row) =>
+          [0, 1, 2, 3].map((col) => {
+            const x = 12 + col * 13 + (row % 2) * 2;
+            const y = 3 + row * 12.5;
+            const tones = ['#E8B4A8', '#B7C4A4', '#A9C1CF', '#E6CF9A', '#D7A2A6', '#9FB3A0'];
+            return <Rect key={`q${row}${col}`} x={x + 1.2} y={y + 1.2} width={7.6} height={7.4} fill={tones[(row * 4 + col) % tones.length]} />;
+          }),
+        )}
+
+        {/* Holzbord mit Pasta-Glas, Gläschen und Hängepflanze */}
+        <Path d="M10 52 L66 52" stroke={WOOD_DARK} strokeWidth={2.4} strokeLinecap="round" />
+        <Path d="M16 52 L16 43 Q16 41 18 41 L26 41 Q28 41 28 43 L28 52 Z" fill="#F7F3EA" />
+        <Path d="M16 52 L16 43 Q16 41 18 41 L26 41 Q28 41 28 43 L28 52" {...thin} />
+        <Path d="M18.5 51 L18.5 43 M20.5 51 L20.5 42.5 M22.5 51 L22.5 43 M24.5 51 L24.5 42.5 M26 51 L26 43.5" stroke="#E2B65C" strokeWidth={0.9} />
+        <Rect x="15" y="38.5" width="14" height="3" rx="1" fill={WOOD} />
+        <Path d="M33 52 L33 44 Q33 42 35 42 L41 42 Q43 42 43 44 L43 52 Z" {...thin} fill={C.pink} />
+        <Path d="M50 52 L49 45 L59 45 L58 52 Z" fill={TERRA} />
+        <Path d="M54 45 Q50 40 47 42 M54 45 Q55 38 60 38 M54 45 Q58 42 61 44" stroke={GREEN} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        <Path d="M51 52 Q49 60 52 68 Q53 72 51 76 M56 52 Q58 58 56 64" stroke={GREEN} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {[
+          [49.6, 58],
+          [52.4, 65],
+          [51, 73],
+          [57.4, 58],
+          [56, 63.5],
+        ].map(([x, y], i) => (
+          <Ellipse key={'l' + i} cx={x} cy={y} rx={1.9} ry={1.2} fill={GREEN} />
         ))}
-        <Path d="M8 54 L232 54" stroke={TILE} strokeWidth={1} />
 
-        {/* Fenster mit Vorhängen und Pflänzchen */}
-        <Rect x="140" y="6" width="40" height="38" fill="#EEF3F0" />
-        <Path d="M140 6 L180 6 L180 44 L140 44 Z M160 6 L160 44 M140 25 L180 25" {...line} />
-        <Path d="M136 4 L184 4" {...line} strokeWidth={2} />
-        <Path d="M137 5 Q146 20 140 40 Q144 30 150 26 Q146 14 149 5 Z" fill={C.pink} />
-        <Path d="M137 5 Q146 20 140 40 M149 5 Q146 14 150 26" {...thin} />
-        <Path d="M183 5 Q174 20 180 40 Q176 30 170 26 Q174 14 171 5 Z" fill={C.pink} />
-        <Path d="M183 5 Q174 20 180 40 M171 5 Q174 14 170 26" {...thin} />
-        <Path d="M138 44 L182 44" {...line} strokeWidth={2.2} />
-        <Path d="M162 44 L163 36 L171 36 L172 44" {...line} fill={C.red} />
-        <Path d="M167 36 Q164 28 160 27 M167 36 Q168 27 173 25 M167 36 Q166 30 167 24" stroke={GREEN} strokeWidth={1.6} fill="none" strokeLinecap="round" />
+        {/* Bogenfenster mit Kräutern */}
+        <Path d="M136 46 L136 22 Q136 8 152 8 Q168 8 168 22 L168 46 Z" fill="#E7EFEA" />
+        <Path d="M136 46 L136 22 Q136 8 152 8 Q168 8 168 22 L168 46 Z M152 8 L152 46 M136 27 L168 27" {...line} />
+        <Path d="M140 22 Q143 15 148 13" stroke="#FFFFFF" strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        <Path d="M132 46 L172 46" stroke={WOOD_DARK} strokeWidth={2.4} strokeLinecap="round" />
+        <Path d="M141 46 L140.5 40 L147.5 40 L147 46 Z" fill={TERRA} />
+        <Path d="M144 40 Q142 34 139 33 M144 40 Q145 33 149 32 M144 40 L144 34" stroke={GREEN} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+        <Path d="M157 46 L156.5 41 L163.5 41 L163 46 Z" fill={C.pink} />
+        <Circle cx="158" cy="38" r="2" fill={GREEN} />
+        <Circle cx="161.5" cy="37" r="2.3" fill={GREEN} />
+        <Circle cx="160" cy="34.4" r="1.8" fill={GREEN} />
 
-        {/* Regal mit Gläsern */}
-        <Path d="M16 34 L84 34" {...line} strokeWidth={2} />
-        <Path d="M22 34 L22 37 M78 34 L78 37" {...line} />
-        <Path d="M22 34 L22 22 Q22 18 26 18 L34 18 Q38 18 38 22 L38 34 Z" {...line} fill={C.pink} />
-        <Path d="M22 22 L38 22" {...line} />
-        <Rect x="25" y="25" width="10" height="6" fill={CREAM} />
-        <Path d="M27 28 L33 28" {...thin} />
-        <Path d="M44 34 L44 16 Q44 13 48 13 L56 13 Q60 13 60 16 L60 34 Z" {...line} fill="#F7E08A" />
-        <Path d="M44 19 L60 19" {...line} />
-        <Path d="M48 24 q4 -3 8 0 M48 28 q4 -3 8 0" stroke="#C99A3C" strokeWidth={1} fill="none" />
-        <Circle cx="70" cy="29" r="5" fill={C.red} />
-        <Circle cx="70" cy="29" r="5" {...line} />
-        <Path d="M70 24 q2 -3 4 -2" stroke={GREEN} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        {/* Dunstabzug in Salbeigrün */}
+        <Rect x="194" y="0" width="14" height="24" fill={SAGE_DARK} />
+        <Path d="M190 24 L212 24 L224 40 L178 40 Z" fill={SAGE} />
+        <Path d="M178 40 L224 40" stroke={SAGE_DARK} strokeWidth={2} />
+        <Rect x="180" y="40" width="42" height="1.4" fill={BRASS} />
 
-        {/* Utensilienleiste */}
-        <Path d="M14 48 L52 48" {...line} strokeWidth={1.8} />
-        <Path d="M20 48 L20 70 M20 70 Q14 70 14 76 Q20 82 26 76 Q26 70 20 70 Z" {...line} fill={CREAM} />
-        <Path d="M33 48 L33 64 M29 64 Q29 78 33 80 Q37 78 37 64 Z M31 66 L31 76 M35 66 L35 76" {...line} />
-        <Path d="M46 48 L46 66 M42 66 L50 66 L50 76 Q46 79 42 76 Z" {...line} fill={C.pink} />
+        {/* Herd mit rotem Bräter */}
+        <Rect x="172" y="108" width="56" height="3" fill={C.ink} />
+        <Ellipse cx="200" cy="107.5" rx="27" ry="2.2" fill="#00000022" />
+        <Path d="M178 84 L179 102 Q180 108 187 108 L213 108 Q220 108 221 102 L222 84 Z" fill={C.red} />
+        <Path d="M178 84 L222 84" stroke="#B8382C" strokeWidth={1.4} />
+        <Path d="M184 92 Q186 102 194 103" stroke="#FFFFFF" strokeWidth={1.2} opacity={0.35} fill="none" strokeLinecap="round" />
+        <Path d="M178 88 Q171 87 172 92 Q173 95 178 94 M222 88 Q229 87 228 92 Q227 95 222 94" stroke={C.red} strokeWidth={2.4} fill="none" strokeLinecap="round" />
 
-        {/* Herd mit Topf */}
-        <Rect x="170" y="108" width="60" height="4" fill={C.ink} />
-        <Ellipse cx="200" cy="108" rx="30" ry="3" fill={C.pink} />
-        <Path d="M176 82 L178 104 Q179 108 184 108 L216 108 Q221 108 222 104 L224 82" {...line} fill={CREAM} />
-        <Path d="M178 92 L222 92" stroke={C.red} strokeWidth={1.4} />
-        <Path d="M184 97 L186 97 M192 97 L194 97 M200 97 L202 97 M208 97 L210 97" {...thin} />
-        <Path d="M176 86 Q169 86 170 90 M224 86 Q231 86 230 90" {...line} />
-
-        {/* Arbeitsplatte mit Schubladen (verdeckt die Beine) */}
-        <Rect x="8" y="112" width="224" height="40" fill={C.bg} />
-        <Path d="M6 112 L234 112" {...line} strokeWidth={2.2} />
-        <Path d="M12 116 L228 116" {...thin} />
-        <Path d="M14 116 L14 152 M226 116 L226 152 M120 116 L120 152 M14 132 L120 132" {...thin} />
-        <Path d="M58 124 L76 124 M58 142 L76 142" {...line} />
-        <Circle cx="166" cy="124" r="3" {...thin} />
-        <Circle cx="178" cy="124" r="3" {...thin} />
-        <Circle cx="190" cy="124" r="3" {...thin} />
-        <Path d="M160 132 L196 132 L196 148 L160 148 Z M164 136 L192 136" {...thin} />
-
+        {/* Arbeitsplatte aus Holz, Fronten in Salbeigrün mit Messingknöpfen */}
+        <Rect x="8" y="113" width="224" height="40" fill={SAGE} />
+        <Rect x="5" y="110" width="230" height="4" rx="1" fill={WOOD} />
+        <Path d="M5 114 L235 114" stroke={WOOD_DARK} strokeWidth={0.8} />
+        <Path d="M64 116 L64 152 M120 116 L120 152 M176 116 L176 152" stroke={SAGE_DARK} strokeWidth={1} />
+        {[12, 66, 122, 178].map((x) => (
+          <Rect key={'f' + x} x={x} y={117} width={50} height={33} rx={1.5} fill="none" stroke={SAGE_DARK} strokeWidth={0.7} />
+        ))}
+        {[56, 72, 168, 184].map((x) => (
+          <Rect key={'k' + x} x={x - 1} y={120} width={2} height={9} rx={1} fill={BRASS} />
+        ))}
+        <Path d="M8 153 L232 153" stroke={SAGE_DARK} strokeWidth={1.4} />
       </Layer>
 
-      {/* Lockenmähne hinten (bewegt sich mit dem Kopf) */}
-      <Animated.View style={[full, headTf]} pointerEvents="none">
+      {/* Pendelleuchte, schwingt ganz leicht */}
+      <Animated.View style={[full, { transformOrigin: `${76 * k}px 0px`, transform: [{ rotate: lampRot }] }]} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Path
-            d="M95 35 Q93 23 104 20 Q110 17 116 20 Q126 23 124 35 Q129 43 126 51 Q130 59 126 67 Q123 74 116 72 Q112 75 108 71 Q104 75 100 72 Q93 74 90 67 Q86 59 90 51 Q87 43 95 35 Z"
-            fill={HAIR}
-          />
-          <Path d="M94 34 q-3 5 0 10 q-3 5 0 10 q-3 5 0 10 M122 34 q3 5 0 10 q3 5 0 10 q3 5 0 10" stroke={HAIR_DARK} strokeWidth={1.2} fill="none" strokeLinecap="round" />
-          <Path d="M95 66 q-2 4 1 8 M123 66 q2 4 -1 8 M100 70 q0 3 2 5 M117 70 q0 3 -2 5" stroke={HAIR_DARK} strokeWidth={1.1} fill="none" strokeLinecap="round" />
-          <Path d="M90 50 q2 4 0 8 M126 50 q-2 4 0 8 M100 22 q4 -3 8 -2 M113 21 q5 1 7 5" stroke={HAIR_DARK} strokeWidth={1} fill="none" strokeLinecap="round" />
-          {/* feine blonde Strähnchen */}
-          <Path d="M91.5 46 q-2 5 0 10 q-2 5 0.5 9 M124.5 44 q2 5 0 10 q2 5 -0.5 9 M104 21.5 q3 -1.5 6 -1" stroke={HAIR_LIGHT} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+          <Ellipse cx="76" cy="34" rx="16" ry="10" fill="#FFE7A8" opacity={0.28} />
+          <Path d="M76 0 L76 15" stroke={C.ink} strokeWidth={0.8} />
+          <Path d="M67 26 Q67 15 76 15 Q85 15 85 26 Z" fill={BRASS} />
+          <Path d="M67 26 L85 26" stroke="#A9812F" strokeWidth={1} />
+          <Ellipse cx="76" cy="26.6" rx="3" ry="1.6" fill="#FFF2C4" />
         </Layer>
       </Animated.View>
 
-      {/* Körper: weißes Shirt, Kette mit Schmetterling, linker Arm mit Ringelärmel */}
+      {/* Haarknoten hinten (bewegt sich mit dem Kopf) */}
+      <Animated.View style={[full, headTf]} pointerEvents="none">
+        <Layer w={w} h={h}>
+          <Path d="M99 31 Q98 24 102 21 Q100 15 105 13 Q109 11 113 13 Q118 15 116 21 Q119 24 117 31 Z" fill={HAIR} />
+          <Path d="M103 16 q4 -3 9 -1 q3 3 0 6 M101.5 22 q5 2 12 0 M104 18.5 q3 1 6 0" stroke={HAIR_DARK} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+          {/* ein, zwei lose Strähnen aus dem Knoten */}
+          <Path d="M114 13.5 q3.5 -2 5 0.5 M103 14 q-3 -1.5 -4.5 1" stroke={HAIR} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+          <Path d="M106 13.4 q3 -1.4 6 0" stroke={HAIR_LIGHT} strokeWidth={0.6} fill="none" strokeLinecap="round" />
+        </Layer>
+      </Animated.View>
+
+      {/* Körper: weiße Bluse mit Kragen, dunkelgrüner Strickpullunder, feine Goldkette */}
       <Layer w={w} h={h}>
-        <Path d="M104 58 L112 58 L112 66 L104 66 Z" fill={SKIN} />
+        <Path d="M104 54 L112 54 L112 66 L104 66 Z" fill={SKIN} />
         <Path d="M90 76 Q90 66 100 64 L116 64 Q126 66 126 76 L127 112 L89 112 Z" fill={SHIRT} />
-        <Path d="M101 64 Q108 69 115 64" stroke="#E2DDD2" strokeWidth={1.2} fill="none" />
-        <Path d="M103 64.5 Q108 68 113 64.5" stroke={STRIPE} strokeWidth={0.9} fill="none" />
-        <Path d="M108 74 l-2.4 -1.6 q-1.2 1.4 0.4 3 z M108 74 l2.4 -1.6 q1.2 1.4 -0.4 3 z" fill="#D9823B" />
-        <Path d="M108 72.6 L108 75.6" stroke={STRIPE} strokeWidth={0.6} />
-        <Path d="M98 96 Q108 99 118 96" stroke="#E2DDD2" strokeWidth={1} fill="none" />
-        {/* linker Arm: Oberarm weiß, Unterarm mit Ringeln, Hand */}
-        <Path d="M93 70 Q86 78 85 88" stroke={SHIRT} strokeWidth={7} fill="none" strokeLinecap="round" />
-        <Path d="M85 88 Q83 93 80 96" stroke={SHIRT} strokeWidth={6.4} fill="none" strokeLinecap="round" />
-        <Path d="M85.6 85 Q83.6 92 80.4 95.6" stroke={STRIPE} strokeWidth={6.4} strokeDasharray="1.6 1.6" fill="none" />
+        <Path d="M95 67 Q100 65 103 65 L108 84 L113 65 Q116 65 121 67 Q124 70 124 77 L125 112 L91 112 L92 77 Q92 70 95 67 Z" fill={VEST} />
+        <Path d="M103 65 L108 84 L113 65" stroke={VEST_RIB} strokeWidth={1.6} fill="none" strokeLinejoin="round" />
+        <Path d="M91.5 106 L124.5 106" stroke={VEST_RIB} strokeWidth={2} />
+        {[96, 100, 116, 120].map((x) => (
+          <Path key={'v' + x} d={`M${x} 88 L${x} 104`} stroke={VEST_RIB} strokeWidth={0.6} opacity={0.6} />
+        ))}
+        <Path d="M108 74 L108 84" stroke="#E2DDD2" strokeWidth={0.6} />
+        {/* Blusenkragen */}
+        <Path d="M103.5 63.5 L100 70 L107 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.6} strokeLinejoin="round" />
+        <Path d="M112.5 63.5 L116 70 L109 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.6} strokeLinejoin="round" />
+        {/* zarte Goldkette */}
+        <Path d="M104.5 64.5 Q108 75 111.5 64.5" stroke={GOLD} strokeWidth={0.5} fill="none" />
+        <Circle cx="108" cy="72.4" r="0.8" fill={GOLD} />
+        {/* linker Arm: weißer Blusenärmel mit Manschette, Silberarmband */}
+        <Path d="M93 70 Q86 78 85 88" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
+        <Path d="M85 88 Q83 93 80.5 95.5" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
+        <Path d="M90 76 Q87 81 86.5 86" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
+        <Path d="M79.2 93.2 L83.2 97.4" stroke="#DCD6C8" strokeWidth={1.2} />
+        <Path d="M78.6 94.6 L81.4 97.4" stroke={SILVER} strokeWidth={1} />
       </Layer>
 
       {/* Vordergrund: Brett, Möhre, Schüssel */}
@@ -187,12 +244,14 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
         <Circle cx="40" cy="97" r="5" {...line} />
         <Path d="M30 93 l-2 -2 M30 93 l2 -2 M40 92 l2 -2" stroke={GREEN} strokeWidth={1.3} strokeLinecap="round" />
         <Path d="M20 100 Q22 112 35 112 Q48 112 50 100 Z" {...line} fill={CREAM} />
-        <Path d="M24 104 L46 104" stroke={C.red} strokeWidth={1.2} />
-        {/* Salzstreuer */}
-        <Path d="M54 112 L55 100 Q58 97 61 100 L62 112 Z" {...line} fill={CREAM} />
-        <Circle cx="57" cy="102" r="0.6" fill={C.ink} />
-        <Circle cx="59" cy="103" r="0.6" fill={C.ink} />
-
+        <Path d="M24 104 L46 104" stroke={SAGE_DARK} strokeWidth={1.2} />
+        {/* Basilikum im Topf */}
+        <Path d="M53 112 L52 103 L64 103 L63 112 Z" fill={TERRA} />
+        <Path d="M51.5 103 L64.5 103" stroke="#B4563A" strokeWidth={1.4} />
+        <Ellipse cx="55" cy="99" rx="3" ry="2" fill={GREEN} />
+        <Ellipse cx="61" cy="98.6" rx="3" ry="2" fill={GREEN} />
+        <Ellipse cx="58" cy="96" rx="2.6" ry="2.2" fill="#8DB06A" />
+        <Path d="M58 103 L58 97" stroke="#5E7F44" strokeWidth={0.8} />
         {/* Brett mit Möhre */}
         <Ellipse cx="119" cy="111" rx="54" ry="3" fill={C.pink} />
         <Path d="M66 104 L172 104 Q174 104 174 106 L174 108 Q174 110 172 110 L66 110 Q64 110 64 108 L64 106 Q64 104 66 104 Z" {...line} fill="#E9C99A" />
@@ -224,9 +283,9 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       {/* Deckel */}
       <Animated.View style={full} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Path d="M172 82 Q200 72 228 82 Z" {...line} fill={C.red} />
-          <Path d="M184 80 Q200 75 216 80" stroke={CREAM} strokeWidth={1} fill="none" opacity={0.7} />
-          <Circle cx="200" cy="75" r="2.6" {...line} fill={CREAM} />
+          <Path d="M175 84 Q200 72 225 84 Z" fill="#C93F30" />
+          <Path d="M184 80 Q200 75 216 80" stroke="#FFFFFF" strokeWidth={0.9} fill="none" opacity={0.35} />
+          <Circle cx="200" cy="75" r="2.6" fill={BRASS} />
         </Layer>
       </Animated.View>
 
@@ -246,32 +305,33 @@ export function KitchenScene({ width = 300 }: { width?: number }) {
       ))}
 
 
-      {/* Kopf ohne Gesicht, mit Lockenmähne vorn und silbernen Ohrringen */}
+      {/* Kopf ohne Gesicht: Haare locker nach hinten zum Knoten, lose Strähnen vorn, kleine Silberohrringe */}
       <Animated.View style={[full, headTf]} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Ellipse cx="108" cy="45" rx="10" ry="12.5" fill={SKIN} />
-          <Path d="M101 55 Q108 60 115 55" stroke="#A3754F" strokeWidth={1} fill="none" opacity={0.6} />
-          <Circle cx="98.6" cy="51" r="1.4" fill="#C9CDD3" />
-          <Circle cx="98.2" cy="50.6" r="0.45" fill="#FFFFFF" />
-          <Circle cx="117.4" cy="51" r="1.4" fill="#C9CDD3" />
-          <Circle cx="117" cy="50.6" r="0.45" fill="#FFFFFF" />
-          {/* Locken vorn: fallen seitlich über Stirn und Wangen */}
-          <Path d="M96 46 Q92 34 100 27 Q108 21 118 26 Q124 30 123 38 Q118 31 110 31 Q104 32 101 37 Q98 41 99 48 Q97 50 96 46 Z" fill={HAIR} />
-          <Path d="M100 29 q4 -3 9 -2 M103 33 q5 -4 12 -1 M118 29 q3 3 3 7 M97 36 q-1 5 1 9" stroke={HAIR_DARK} strokeWidth={1.2} fill="none" strokeLinecap="round" />
-          <Path d="M98 47 Q95 54 97 60 Q94 56 94 50 Z M119 46 Q122 53 120 60 Q123 55 123 49 Z" fill={HAIR} />
-          <Path d="M112 31 Q120 31 121 40 Q122 46 118 50 Q119 42 115 37 Q113 34 109 33 Z" fill={HAIR} />
-          <Path d="M114 33 q5 3 5 10 M111 32 q-6 0 -9 5" stroke={HAIR_DARK} strokeWidth={1} fill="none" strokeLinecap="round" />
-          <Path d="M101 27 q5 -3 11 -1 M97 38 q-1 4 0.5 8 M120.5 36 q1 4 -0.5 8" stroke={HAIR_LIGHT} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+          <Ellipse cx="108" cy="44" rx="10" ry="12.5" fill={SKIN} />
+          <Path d="M101 54 Q108 59 115 54" stroke={SKIN_SHADE} strokeWidth={1} fill="none" opacity={0.6} />
+          <Path d="M97.6 50 q-0.8 2.6 1 3.4 q1.8 -0.8 1 -3.4" stroke={SILVER} strokeWidth={0.7} fill="none" />
+          <Path d="M118.4 50 q0.8 2.6 -1 3.4 q-1.8 -0.8 -1 -3.4" stroke={SILVER} strokeWidth={0.7} fill="none" />
+          {/* Haaransatz: weich nach hinten genommen */}
+          <Path d="M97.2 44 Q96 29 108 28.5 Q120 29 118.8 44 Q117 36 112 33.6 Q108 32.4 104 33.6 Q99 36 97.2 44 Z" fill={HAIR} />
+          <Path d="M100 35 Q104 30.5 108 30.4 M110 30.6 Q115 31.5 117 36 M103 32.5 Q107 31 111 32" stroke={HAIR_DARK} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+          {/* lose Strähnen, die das Gesicht umrahmen */}
+          <Path d="M98 38 Q95.6 43 97.2 47.5 Q98 50 97 52.5" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+          <Path d="M99.5 37 Q98.4 41 99.4 44.5" stroke={HAIR} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+          <Path d="M118 38 Q120.4 43 118.8 47.5 Q118 50 119 52.5" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+          <Path d="M110 33.5 Q115 36 116 42" stroke={HAIR} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+          <Path d="M102 31.5 q4 -1.8 8 -1" stroke={HAIR_LIGHT} strokeWidth={0.6} fill="none" strokeLinecap="round" />
         </Layer>
       </Animated.View>
 
       {/* rechter Arm mit Messer: schneidet ruhig */}
       <Animated.View style={[full, { transformOrigin: `${120 * k}px ${68 * k}px`, transform: [{ rotate: armRot }] }]} pointerEvents="none">
         <Layer w={w} h={h}>
-          <Path d="M122 70 Q127 78 126.5 86" stroke={SHIRT} strokeWidth={7} fill="none" strokeLinecap="round" />
-          <Path d="M126.5 86 Q127 91 128.6 94.6" stroke={SHIRT} strokeWidth={6.4} fill="none" strokeLinecap="round" />
-          <Path d="M126.4 85 Q127.2 91 128.8 95" stroke={STRIPE} strokeWidth={6.4} strokeDasharray="1.6 1.6" fill="none" />
-          <Path d="M127 96 L136 96" {...line} strokeWidth={3.6} stroke={C.red} />
+          <Path d="M122 70 Q127 78 126.5 86" stroke={SHIRT} strokeWidth={7.6} fill="none" strokeLinecap="round" />
+          <Path d="M126.5 86 Q127 91 128.6 94.6" stroke={SHIRT} strokeWidth={6.6} fill="none" strokeLinecap="round" />
+          <Path d="M124 76 Q126 81 125.6 85" stroke="#E2DDD2" strokeWidth={0.8} fill="none" />
+          <Path d="M125.4 93.6 L131.2 93" stroke="#DCD6C8" strokeWidth={1.2} />
+          <Path d="M127 96 L136 96" {...line} strokeWidth={3.6} stroke={WOOD_DARK} />
           <Path d="M135 93.5 L153 93.5 Q154 103 147 103 L135 103 Z" {...line} fill="#F4F4F2" strokeWidth={1.3} />
           <Path d="M139 96 L150 96" stroke="#C8C8C4" strokeWidth={0.8} />
           <Ellipse cx="129" cy="96.5" rx="3.2" ry="2.8" fill={SKIN} />

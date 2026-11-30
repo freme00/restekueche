@@ -50,26 +50,39 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     };
   }, [r]);
 
-  // Küchenwecker: erkennt "8 Minuten" im Schritt
-  const [timer, setTimer] = useState<{ step: number; end: number; total: number } | null>(null);
+  // Küchenwecker: mehrere gleichzeitig, oben nebeneinander
+  type Wecker = { id: number; step: number; end: number; total: number };
+  const [timers, setTimers] = useState<Wecker[]>([]);
+  const [picker, setPicker] = useState(false);
+  const nextId = useRef(1);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!timer) return;
+    if (!timers.length) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
-  }, [timer]);
+  }, [timers.length]);
   useEffect(() => {
-    if (!r) setTimer(null);
-  }, [r]);
-  const left = timer ? Math.max(0, Math.ceil((timer.end - now) / 1000)) : 0;
-  const ring = useRef(false);
-  useEffect(() => {
-    if (timer && left === 0 && !ring.current) {
-      ring.current = true;
-      beep();
+    if (!r) {
+      setTimers([]);
+      setPicker(false);
     }
-    if (left > 0) ring.current = false;
-  }, [timer, left]);
+  }, [r]);
+  const leftOf = (t: Wecker) => Math.max(0, Math.ceil((t.end - now) / 1000));
+  const rung = useRef(new Set<number>());
+  useEffect(() => {
+    for (const t of timers)
+      if (leftOf(t) === 0 && !rung.current.has(t.id)) {
+        rung.current.add(t.id);
+        beep();
+      }
+  });
+  const MAX_TIMERS = 4;
+  function addTimer(step: number, mins: number) {
+    setTimers((ts) => (ts.length >= MAX_TIMERS ? ts : [...ts, { id: nextId.current++, step, end: Date.now() + mins * 60000, total: mins }]));
+    setPicker(false);
+  }
+  const removeTimer = (id: number) => setTimers((ts) => ts.filter((t) => t.id !== id));
 
   function go(next: number) {
     const cur = pageRef.current;
@@ -145,7 +158,9 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const mins = minutesIn(stepText);
   // Zutaten, die in diesem Schritt vorkommen, als kleine Pillen darunter
   const inStep = ingredients.filter((it) => mentions(stepText, it.x));
-  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const stepTimer = timers.find((t) => t.step === page);
+  const stepLeft = stepTimer ? leftOf(stepTimer) : 0;
 
   return (
     <View style={[StyleSheet.absoluteFill, s.wrap]}>
@@ -157,20 +172,55 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
             {r.name.toUpperCase()}
           </Text>
         </View>
-        {timer && (
-          <Hov
-            onPress={() => (left === 0 ? setTimer(null) : go(timer.step))}
-            style={[s.timerChip, left === 0 && { backgroundColor: C.red }]}
-            hoverStyle={{ opacity: 0.85 }}
-            accessibilityLabel={left === 0 ? 'Wecker abstellen' : `Wecker für Schritt ${timer.step}, noch ${mmss}`}
-          >
-            <Text style={[s.timerChipText, left === 0 && { color: C.paper }]}>{left === 0 ? 'Zeit ist um! ✓' : `⏱ ${mmss}`}</Text>
-          </Hov>
-        )}
+        <Hov
+          onPress={() => setPicker((v) => !v)}
+          style={[s.addBtn, picker && { backgroundColor: C.pink }, timers.length >= MAX_TIMERS && { opacity: 0.4 }]}
+          disabled={timers.length >= MAX_TIMERS}
+          hoverStyle={{ backgroundColor: C.pink }}
+          accessibilityLabel="Wecker stellen"
+        >
+          <Text style={s.addBtnText}>{wide ? '⏱ + Wecker' : '+ ⏱'}</Text>
+        </Hov>
         <Hov onPress={onClose} hitSlop={10} style={s.close} accessibilityLabel="Kochmodus beenden" hoverStyle={{ backgroundColor: C.pink }}>
           <Text style={s.closeX}>×</Text>
         </Hov>
       </View>
+      {(picker || timers.length > 0) && (
+        <View style={[s.timerRow, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
+          {timers.map((t, i) => {
+            const sec = leftOf(t);
+            const done = sec === 0;
+            const frac = done ? 1 : 1 - sec / (t.total * 60);
+            const name = t.step > 0 ? `SCHRITT ${t.step}` : `WECKER ${timers.slice(0, i + 1).filter((u) => u.step === 0).length}`;
+            return (
+              <View key={t.id} style={[s.tChip, done && s.tChipDone]}>
+                {!done && <View pointerEvents="none" style={[s.tFill, { width: `${Math.round(frac * 100)}%` as any }]} />}
+                <Hov
+                  onPress={() => (done ? removeTimer(t.id) : t.step > 0 ? go(t.step) : undefined)}
+                  style={s.tMain}
+                  accessibilityLabel={done ? `${name}: Zeit ist um, abstellen` : `${name}, noch ${mmss(sec)}`}
+                >
+                  <Text style={[s.tName, done && { color: C.paper }]}>{name}</Text>
+                  <Text style={[s.tTime, done && { color: C.paper }]}>{done ? 'Zeit ist um!' : mmss(sec)}</Text>
+                </Hov>
+                <Hov onPress={() => removeTimer(t.id)} hitSlop={6} style={s.tX} accessibilityLabel={`${name} abstellen`}>
+                  <Text style={[s.tXText, done && { color: C.paper }]}>{done ? '✓' : '×'}</Text>
+                </Hov>
+              </View>
+            );
+          })}
+          {picker && (
+            <View style={s.pick}>
+              <Text style={s.pickLabel}>NEUER WECKER</Text>
+              {[3, 5, 10, 15, 20, 30].map((m) => (
+                <Hov key={m} onPress={() => addTimer(0, m)} style={s.pickBtn} hoverStyle={{ backgroundColor: C.pink }} accessibilityLabel={`Wecker auf ${m} Minuten`}>
+                  <Text style={s.pickBtnText}>{m} Min.</Text>
+                </Hov>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
       <View style={[s.bar, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         {Array.from({ length: last + 1 }, (_, i) => (
           <Pressable key={i} onPress={() => go(i)} style={s.barHit} accessibilityLabel={i === 0 ? 'Vorbereitung' : i === last ? 'Fertig' : `Schritt ${i}`}>
@@ -216,19 +266,20 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                       ))}
                     </View>
                   )}
-                  {!!mins && (!timer || timer.step !== page) && (
+                  {!!mins && !stepTimer && (
                     <Hov
-                      onPress={() => setTimer({ step: page, end: Date.now() + mins * 60000, total: mins })}
-                      style={s.timerBtn}
+                      onPress={() => addTimer(page, mins)}
+                      style={[s.timerBtn, timers.length >= MAX_TIMERS && { opacity: 0.4 }]}
+                      disabled={timers.length >= MAX_TIMERS}
                       hoverStyle={{ backgroundColor: C.pink }}
                       accessibilityLabel={`Wecker auf ${mins} Minuten stellen`}
                     >
                       <Text style={s.timerBtnText}>⏱ Wecker auf {mins} Min. stellen</Text>
                     </Hov>
                   )}
-                  {!!timer && timer.step === page && (
-                    <Hov onPress={() => setTimer(null)} style={[s.timerBtn, left === 0 && { backgroundColor: C.red, borderColor: C.red }]} hoverStyle={{ opacity: 0.85 }} accessibilityLabel="Wecker abstellen">
-                      <Text style={[s.timerBtnText, { fontSize: 22 }, left === 0 && { color: C.paper }]}>{left === 0 ? 'Zeit ist um! Abstellen ✓' : `⏱ ${mmss}  ·  abbrechen`}</Text>
+                  {!!stepTimer && (
+                    <Hov onPress={() => removeTimer(stepTimer.id)} style={[s.timerBtn, stepLeft === 0 && { backgroundColor: C.red, borderColor: C.red }]} hoverStyle={{ opacity: 0.85 }} accessibilityLabel="Wecker abstellen">
+                      <Text style={[s.timerBtnText, { fontSize: 22 }, stepLeft === 0 && { color: C.paper }]}>{stepLeft === 0 ? 'Zeit ist um! Abstellen ✓' : `⏱ ${mmss(stepLeft)}  ·  abbrechen`}</Text>
                     </Hov>
                   )}
                 </>
@@ -295,8 +346,21 @@ const s = StyleSheet.create({
   ingBasic: { backgroundColor: '#EFE3C8', borderColor: '#EFE3C8' },
   timerBtn: { marginTop: 22, borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 20, minHeight: 48, justifyContent: 'center' },
   timerBtnText: { fontFamily: F.semibold, fontSize: 16, color: C.red, textAlign: 'center' },
-  timerChip: { backgroundColor: C.pink, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
-  timerChipText: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  addBtn: { borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  addBtnText: { fontFamily: F.semibold, fontSize: 15, color: C.red },
+  timerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 14 },
+  tChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F6E4DF', borderRadius: 14, overflow: 'hidden', borderWidth: 1.5, borderColor: C.pink, minHeight: 52 },
+  tChipDone: { backgroundColor: C.red, borderColor: C.red },
+  tFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: C.pink },
+  tMain: { paddingLeft: 14, paddingRight: 6, paddingVertical: 6, justifyContent: 'center' },
+  tName: { fontFamily: F.semibold, fontSize: 10, letterSpacing: 1.8, color: C.red },
+  tTime: { fontFamily: F.semibold, fontSize: 22, lineHeight: 26, color: C.ink, fontVariant: ['tabular-nums'] },
+  tX: { width: 40, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  tXText: { fontSize: 20, color: C.red },
+  pick: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' },
+  pickLabel: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2, color: C.mut, marginRight: 2 },
+  pickBtn: { borderWidth: 1, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
+  pickBtnText: { fontFamily: F.semibold, fontSize: 15, color: C.red },
   ingText: { fontFamily: F.body, fontSize: 17, color: C.ink, textAlign: 'center' },
   stepNo: { fontFamily: F.display, fontSize: 140, lineHeight: 136, color: C.red, paddingTop: 10 },
   of: { fontFamily: F.semibold, fontSize: 12, letterSpacing: 3, color: C.mut, marginTop: 4 },
