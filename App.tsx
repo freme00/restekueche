@@ -119,7 +119,7 @@ function Main() {
     setMaxMinutes(minutes);
     go(3);
     const opts = { cuisine, maxMinutes: minutes, basicsAvailable };
-    if (!apiKey) {
+    if (!apiKey && Platform.OS !== 'web') {
       setResults(matchLocal(pantry, opts));
       setNote('Aus der eingebauten Sammlung. Hinterlege in den Einstellungen einen API-Schlüssel für KI-Rezepte.');
       return;
