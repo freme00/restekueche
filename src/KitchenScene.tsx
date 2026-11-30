@@ -76,6 +76,10 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const sway = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
   const page = useRef(new Animated.Value(0)).current; // Seite umblättern (nur Startseite)
+  const look = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(look, { toValue: talking ? 1 : 0, duration: talking ? 380 : 520, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start();
+  }, [talking, look]);
   const [cuts, setCuts] = useState(reduceMotion() ? 2 : 0);
   const shift = useRef(new Animated.Value(reduceMotion() ? 2 * SLICE : 0)).current; // wie weit die Möhre vorgeschoben ist
   const fly = useRef(new Animated.Value(1)).current; // frisch abgeschnittene Scheibe wandert aufs Häufchen
@@ -171,7 +175,12 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
 
   const armRot = chop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-11deg'] });
   const lampRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-1.6deg', '1.6deg'] });
-  const headRot = sway.interpolate({ inputRange: [0, 1], outputRange: mini ? ['4deg', '8deg'] : ['-2.5deg', '2.5deg'] });
+  // look: 0 = liest im Buch, 1 = schaut hoch (weich überblendet)
+  const headDeg = Animated.add(
+    Animated.multiply(sway.interpolate({ inputRange: [0, 1], outputRange: mini ? [4, 8] : [-2.5, 2.5] }), look.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
+    look.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }),
+  );
+  const headRot = headDeg.interpolate({ inputRange: [-10, 10], outputRange: ['-10deg', '10deg'] });
   const shiftX = Animated.multiply(shift, k);
   const carrotEnd = CUT_X - cuts * SLICE; // Schnittfläche in Möhren-Koordinaten
   const steamY = steam.interpolate({ inputRange: [0, 1], outputRange: [6 * k, -12 * k] });
@@ -182,7 +191,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
   const full = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };
   // talking: sie schaut vom Kochbuch hoch (Startseite, nach Antippen)
-  const headTf = { transformOrigin: px(108, 60), transform: talking ? [{ translateY: -0.8 * k }, { rotate: '-5deg' }] : [{ rotate: headRot }] };
+  const headTf = { transformOrigin: px(108, 60), transform: [{ translateY: look.interpolate({ inputRange: [0, 1], outputRange: [0, -0.8 * k] }) }, { rotate: headRot }] };
 
   return (
     <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
@@ -492,8 +501,8 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
             </Layer>
           </Animated.View>
           {/* Denkblase mit Herzchen: Rezept gefunden */}
-          {!talking && <Animated.View
-            style={[full, { opacity: heart.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }), transformOrigin: px(134, 24), transform: [{ scale: heart.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0.4, 1, 1] }) }] }]}
+          <Animated.View
+            style={[full, { opacity: Animated.multiply(heart.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }), look.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' })), transformOrigin: px(134, 24), transform: [{ scale: heart.interpolate({ inputRange: [0, 0.18, 1], outputRange: [0.4, 1, 1] }) }] }]}
             pointerEvents="none"
           >
             <Layer w={w} h={h} vb={vb}>
@@ -502,7 +511,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
               <Ellipse cx="136" cy="22" rx="9" ry="7" fill={C.paper} stroke={C.ink} strokeWidth={0.8} />
               <Path d="M136 26 C131.6 22.4 132.2 18.6 134.6 18.6 Q136 18.6 136 20.4 Q136 18.6 137.4 18.6 C139.8 18.6 140.4 22.4 136 26 Z" fill={C.red} />
             </Layer>
-          </Animated.View>}
+          </Animated.View>
         </>
       )}
       {!mini && (

@@ -669,12 +669,22 @@ function HomeHero({ h }: { h: number }) {
   const [say, setSay] = useState<number | null>(null);
   const next = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pop = useRef(new Animated.Value(0)).current; // Sprechblase: 0 weg, 1 da
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const talk = () => {
-    setSay(next.current);
-    next.current = (next.current + 1) % SAYINGS.length;
+    const show = () => {
+      setSay(next.current);
+      next.current = (next.current + 1) % SAYINGS.length;
+      pop.setValue(0);
+      Animated.spring(pop, { toValue: 1, friction: 6, tension: 90, useNativeDriver: ND }).start();
+    };
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSay(null), 2600);
+    // läuft schon ein Spruch, blendet er erst kurz aus
+    if (say != null) Animated.timing(pop, { toValue: 0, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start(show);
+    else show();
+    timer.current = setTimeout(() => {
+      Animated.timing(pop, { toValue: 0, duration: 320, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(({ finished }) => finished && setSay(null));
+    }, 2600);
   };
   const w = Math.round(h * 1.58); // Seitenverhältnis der kleinen Küchenszene
   const aw = Math.round(w * 0.6);
@@ -707,12 +717,20 @@ function HomeHero({ h }: { h: number }) {
           <KitchenScene mini width={w} talking={say != null} />
         </View>
         {say != null && (
-          <PopIn key={say} style={{ position: 'absolute', left: Math.round(w * 0.65), bottom: Math.round(H - T - h * 0.24), width: 240, alignItems: 'flex-start' }}>
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute', left: Math.round(w * 0.65), bottom: Math.round(H - T - h * 0.24), width: 240, alignItems: 'flex-start',
+              opacity: pop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+              transformOrigin: 'left bottom',
+              transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }, { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
+            }}
+          >
             <View style={s.bubble} accessibilityLiveRegion="polite">
               <Text style={[s.bubbleText, { fontSize: Math.max(15, Math.round(h * 0.09)), lineHeight: Math.round(Math.max(15, Math.round(h * 0.09)) * 1.2) }]}>{SAYINGS[say]}</Text>
             </View>
             <View style={s.bubbleTail} />
-          </PopIn>
+          </Animated.View>
         )}
       </Pressable>
     </HoverShift>
