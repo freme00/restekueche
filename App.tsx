@@ -373,7 +373,6 @@ function Main() {
                   <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
                     {'WAS ISST\nNOCH DA?'}
                   </Text>
-                  <Text style={[s.lead, wide && s.leadWide]}>Ein Klecks Feta, zwei einsame Eier, ein Löffelchen Reis? Verrat mir, was noch da ist, und ich zaubere dir was Feines draus ♡</Text>
                 </View>
                 {wide && (
                   <View style={[s.heroArt, { alignItems: 'flex-start', marginHorizontal: 0, marginLeft: -6, marginTop: 24 }]}>
