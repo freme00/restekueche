@@ -640,8 +640,21 @@ function Book() {
 }
 
 const SHOULDER_L = [97.6, 72.4];
-const UPPER = 15.6; // Oberarm
-const FORE = 14.8; // Unterarm bis zur Hand
+// Ellbogen-Stellungen über den Trinkverlauf (t von 0 bis 1)
+const ELBOW_KEYS: [number, number, number][] = [
+  [0, 90.2, 89.6],
+  [0.35, 89.4, 88.4],
+  [0.7, 91.4, 84.2],
+  [1, 93.8, 79.6],
+];
+const keyed = (keys: [number, number, number][], t: number) => {
+  for (let i = 1; i < keys.length; i++) {
+    const [t1, x1, y1] = keys[i];
+    const [t0, x0, y0] = keys[i - 1];
+    if (t <= t1) { const u = (t - t0) / (t1 - t0); return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u]; }
+  }
+  return [keys[keys.length - 1][1], keys[keys.length - 1][2]];
+};
 const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 /** Linker Arm mit Teetasse. sip 0: Tasse steht auf dem Brett, 1: an den Lippen, leicht gekippt. */
@@ -653,7 +666,7 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
   }, [sip]);
   // Tassenmitte wandert auf einem Bogen vom Brett zum Mund, kippt erst kurz vor den Lippen
   const t = s;
-  const P0 = [88, 96], P1 = [83, 72], P2 = [98.6, 58];
+  const P0 = [88, 96], P1 = [84, 74], P2 = [98.4, 58.6];
   const cx = (1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0];
   const cy = (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1];
   const th = 26 * smooth(0.45, 1, t) - 3 * smooth(0, 0.3, t) * (1 - smooth(0.45, 0.8, t));
@@ -662,17 +675,9 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
   const gx = -10.4, gy = -1.4;
   const hx = cx + gx * Math.cos(r) - gy * Math.sin(r);
   const hy = cy + gx * Math.sin(r) + gy * Math.cos(r);
-  // Ellbogen aus Ober- und Unterarmlänge (Ellbogen zeigt nach außen unten)
-  const [sx, sy] = SHOULDER_L;
-  const d = Math.min(UPPER + FORE - 0.01, Math.hypot(hx - sx, hy - sy));
-  const a = (UPPER * UPPER - FORE * FORE + d * d) / (2 * d);
-  const hh = Math.sqrt(Math.max(0, UPPER * UPPER - a * a));
-  const ux = (hx - sx) / d, uy = (hy - sy) / d;
-  const mx = sx + a * ux, my = sy + a * uy;
-  const e1 = [mx - hh * uy, my + hh * ux], e2 = [mx + hh * uy, my - hh * ux];
-  // Ellbogen: bei abgestellter Tasse nach außen (Arm geht nicht über die Tasse), beim Trinken tief seitlich
-  const kk = 2 * smooth(0.2, 0.6, t);
-  const elbow = e1[0] - kk * e1[1] < e2[0] - kk * e2[1] ? e1 : e2;
+  // Ellbogen nach Vorbild echter Trinkhaltung von vorn: Er bleibt eng am Körper, wandert beim Anheben
+  // nur leicht nach innen und oben vor die Brust; der Unterarm steht am Ende fast senkrecht zum Kinn.
+  const elbow = keyed(ELBOW_KEYS, t);
   return (
     <Layer w={w} h={h} vb={vb}>
       <G transform={`translate(${cx} ${cy}) rotate(${th}) scale(-1 1) translate(-82 -97)`}>
