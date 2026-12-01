@@ -26,6 +26,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CookMode } from './src/CookMode';
 import { DishArt } from './src/DishArt';
 import { KitchenScene } from './src/KitchenScene';
+import { VickyScene, VICKY_RATIO } from './src/VickyScene';
 import { Flourish, Vignette } from './src/Vignette';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { PlateIllustration } from './src/Illustration';
@@ -89,7 +90,7 @@ function Main() {
   const midWide = wide && lay.inner < 1000; // schmales Mac-Fenster
   // Startseite: Pfanne und kleine Köchin nebeneinander, gleiche Höhe
   const colW = wide ? Math.min(580, (lay.inner - 64) / 2) : lay.inner;
-  const heroH = Math.round(Math.min(wide ? 200 * lay.hs : Math.min(180, Math.max(112, lay.height - 552)), colW / 1.58));
+  const heroH = Math.round(Math.min(wide ? 200 * lay.hs : Math.min(180, Math.max(112, lay.height - 552)), colW / VICKY_RATIO));
   const shortPhone = !wide && lay.height < 740;
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
   const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.5)));
@@ -98,7 +99,7 @@ function Main() {
   const [viewH, setViewH] = useState(0);
   const [textH, setTextH] = useState(0);
   const colMinH = Math.max(0, viewH - 18);
-  const heroWideH = Math.round(Math.max(110, Math.min(360, colW / 1.58, colMinH - textH - 34)));
+  const heroWideH = Math.round(Math.max(110, Math.min(360, colW / VICKY_RATIO, colMinH - textH - 34)));
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [cuisine, setCuisine] = useState<CuisineKey>('alle');
@@ -769,41 +770,17 @@ function HomeHero({ h }: { h: number }) {
       Animated.timing(pop, { toValue: 0, duration: 320, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(({ finished }) => finished && setSay(null));
     }, 2600);
   };
-  const w = Math.round(h * 1.58); // Seitenverhältnis der kleinen Küchenszene
-  const aw = Math.round(w * 0.6);
-  const ah = Math.round(h * 0.98);
-  const r = aw / 2;
-  const T = 10; // Platz über dem Bogen für die Rahmenlinie
-  const H = h + T;
+  const w = Math.round(h * VICKY_RATIO); // Seitenverhältnis des Bilds
+  const H = h;
   return (
     <HoverShift rotate={-1} scale={1.02}>
       <Pressable onPress={talk} style={{ width: w, height: H }} accessibilityRole="button" accessibilityLabel="Köchin, antippen für einen Spruch">
-        <Svg width={w} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {/* Rundbogen als Rahmen: rosa Fläche, feine rote Linie etwas außen */}
-          <Path d={`M${(w - aw) / 2} ${ah + T} L${(w - aw) / 2} ${r + T} A${r} ${r} 0 0 1 ${(w + aw) / 2} ${r + T} L${(w + aw) / 2} ${ah + T} Z`} fill={C.blush} />
-          <Path
-            d={`M${(w - aw) / 2 - 7} ${ah + T} L${(w - aw) / 2 - 7} ${r + T} A${r + 7} ${r + 7} 0 0 1 ${(w + aw) / 2 + 7} ${r + T} L${(w + aw) / 2 + 7} ${ah + T}`}
-            stroke={C.red}
-            strokeWidth={1}
-            fill="none"
-          />
-          {/* kleine Funkel-Sternchen */}
-          {[
-            [(w - aw) / 2 - 22, T + h * 0.28, 5],
-            [(w + aw) / 2 + 20, T + h * 0.18, 4],
-            [(w + aw) / 2 + 30, T + h * 0.42, 3],
-          ].map(([x, y, k], i) => (
-            <Path key={i} d={`M${x} ${y - k} Q${x} ${y} ${x + k} ${y} Q${x} ${y} ${x} ${y + k} Q${x} ${y} ${x - k} ${y} Q${x} ${y} ${x} ${y - k} Z`} fill={C.red} />
-          ))}
-        </Svg>
-        <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
-          <KitchenScene mini width={w} talking={say != null} />
-        </View>
+        <VickyScene width={w} talking={say != null} />
         {say != null && (
           <Animated.View
             pointerEvents="none"
             style={{
-              position: 'absolute', left: Math.round(w * 0.65), bottom: Math.round(H - T - h * 0.24), width: 240, alignItems: 'flex-start',
+              position: 'absolute', left: Math.round(w * 0.635), bottom: Math.round(H * 0.69), width: 240, alignItems: 'flex-start',
               opacity: pop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
               transformOrigin: 'left bottom',
               transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }, { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
