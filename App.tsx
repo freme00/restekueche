@@ -702,11 +702,10 @@ function Main() {
 }
 
 /** Titelbild der Startseite: die Köchin in einem Rundbogen, wie eine Vignette im Kochbuch. */
-// Sprüche der Köchin mit Gewicht: „So…“ am häufigsten, dann „Entscheid du…“,
-// portugiesische Phrasen und „Mein Freund!“ nur ab und zu
+// Sprüche der Köchin mit Gewicht: nur fünf, ungefähr gleich oft;
+// „Entscheid du…“ etwas seltener
 const SAY_LIST: [string, number][] = [
-  ['So…', 10], ['Entscheid du…', 6], ['Bom dia', 2], ['Mein Freund!', 1],
-  ['Que delícia!', 1], ['Vamos lá!', 1], ['Tudo bem?', 1], ['Bom apetite!', 1],
+  ['Bom dia', 5], ['Tudo bem?', 5], ['So…', 5], ['Mein Freund!', 5], ['Entscheid du…', 3],
 ];
 const SAYINGS = SAY_LIST.map((x) => x[0]);
 const SAY_WEIGHT = SAY_LIST.map((x) => x[1]);
