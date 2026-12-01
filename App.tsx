@@ -399,7 +399,7 @@ function Main() {
                   </View>
                 )}
                 <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)}>
-                  <Text style={[s.kicker, !wide && { marginTop: 14 }]}>Liebe Vicky, kurze Frage:</Text>
+                  <Text style={[s.kicker, !wide && { marginTop: 14 }]}>Ein Blick in den Kühlschrank.</Text>
                   <Text style={[s.h1, shortPhone && { fontSize: 54, lineHeight: 52 }, wide && s.h1Wide, wide && !midWide && lay.hs >= 1 && { fontSize: Math.min(132, Math.max(104, Math.round(lay.height * 0.125))), lineHeight: Math.round(Math.min(132, Math.max(104, Math.round(lay.height * 0.125))) * 0.92) }, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
                     {'WAS ISST\nNOCH DA?'}
                   </Text>
