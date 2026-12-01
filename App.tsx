@@ -702,10 +702,14 @@ function Main() {
 }
 
 /** Titelbild der Startseite: die Köchin in einem Rundbogen, wie eine Vignette im Kochbuch. */
-// Vickys Sprüche, wenn man die Köchin antippt (in dieser Reihenfolge)
-// Sprüche der Köchin; „Mein Freund!“ kommt seltener (Gewicht 1 statt 3)
-const SAYINGS = ['Mein Freund!', 'So…', 'Bom dia', 'Entscheid du…', 'Que delícia!', 'Vamos lá!', 'Tudo bem?', 'Bom apetite!'];
-const SAY_WEIGHT = SAYINGS.map((x) => (x === 'Mein Freund!' ? 1 : 3));
+// Sprüche der Köchin mit Gewicht: „So…“ am häufigsten, dann „Entscheid du…“,
+// portugiesische Phrasen und „Mein Freund!“ nur ab und zu
+const SAY_LIST: [string, number][] = [
+  ['So…', 10], ['Entscheid du…', 6], ['Bom dia', 2], ['Mein Freund!', 1],
+  ['Que delícia!', 1], ['Vamos lá!', 1], ['Tudo bem?', 1], ['Bom apetite!', 1],
+];
+const SAYINGS = SAY_LIST.map((x) => x[0]);
+const SAY_WEIGHT = SAY_LIST.map((x) => x[1]);
 /** Zufälliger Spruch, nie zweimal derselbe hintereinander. */
 function pickSaying(prev: number | null) {
   const total = SAY_WEIGHT.reduce((a, w, i) => a + (i === prev ? 0 : w), 0);
