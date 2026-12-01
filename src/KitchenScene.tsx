@@ -249,7 +249,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
   const full = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };
   // talking: sie schaut vom Kochbuch hoch (Startseite, nach Antippen)
-  const headTf = { transformOrigin: px(108, 60), transform: [{ translateY: look.interpolate({ inputRange: [0, 1], outputRange: [0, -0.8 * k] }) }, { rotate: headRot }] };
+  const headTf = { transformOrigin: px(108, 60), transform: [{ translateY: Animated.add(look.interpolate({ inputRange: [0, 1], outputRange: [0, -0.8 * k] }), sip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.6 * k, 3 * k] })) }, { rotate: headRot }] };
 
   return (
     <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
@@ -427,7 +427,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
         <Layer w={w} h={h} vb={vb}>
           {/* Lesepause: Teetasse mit Herzchen und Teebeutel, daneben das aufgeschlagene Kochbuch */}
           {/* Abdruck der Tasse auf dem Brett (bleibt, wenn sie trinkt) */}
-          <Path d="M83.6 103.2 L92.4 103.2" stroke={C.ink} strokeWidth={0.8} opacity={0.4} />
+          <Path d="M88.6 103.2 L97.4 103.2" stroke={C.ink} strokeWidth={0.8} opacity={0.4} />
           <Book />
         </Layer>
       )}
@@ -555,8 +555,8 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
           {/* Dampf aus der Tasse */}
           <Animated.View style={[full, { opacity: Animated.multiply(sway.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.9, 0.35] }), sip.interpolate({ inputRange: [0, 0.15], outputRange: [1, 0], extrapolate: 'clamp' })) }]} pointerEvents="none">
             <Layer w={w} h={h} vb={vb}>
-              <Path d="M86 86 c-1.6 -1.8 1.6 -3.4 0 -5.4 c-1.2 -1.4 0.8 -2.6 0.4 -3.6" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
-              <Path d="M90.4 86 c-1.6 -1.8 1.6 -3.4 0 -5.4" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+              <Path d="M91 86 c-1.6 -1.8 1.6 -3.4 0 -5.4 c-1.2 -1.4 0.8 -2.6 0.4 -3.6" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+              <Path d="M95.4 86 c-1.6 -1.8 1.6 -3.4 0 -5.4" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
             </Layer>
           </Animated.View>
           {/* rechter Arm: Ellbogen angewinkelt, Hand liegt locker auf der Buchseite */}
@@ -640,22 +640,25 @@ function Book() {
 }
 
 const SHOULDER_L = [97.6, 72.4];
-// Ellbogen-Stellungen über den Trinkverlauf (t von 0 bis 1)
-const ELBOW_KEYS: [number, number, number][] = [
-  [0, 90.2, 89.6],
-  [0.35, 89.4, 88.4],
-  [0.7, 91.4, 84.2],
-  [1, 93.8, 79.6],
+// Trinkbewegung in vier Stationen (gleichmäßig über t von 0 bis 1 verteilt), dazwischen weich als Kurve:
+// Tassenmitte x/y, Kippwinkel der Tasse, Winkel der Hand, Ellbogen x/y.
+// Vorbild ist die echte Bewegung von vorn gesehen: Der Ellbogen bleibt erst seitlich am Körper, der Unterarm
+// zeigt nach vorn (im Bild verkürzt), schwenkt dann hoch; am Ende hebt sich der Ellbogen seitlich an.
+// Ober- und Unterarm werden dabei nie länger als in Wirklichkeit.
+const SIP_KEYS = [
+  [93, 96, 0, 54, 88, 84.5],
+  [94.3, 84, -4, 15, 88.6, 85.2],
+  [100.5, 71, 2, -32, 87.2, 81.6],
+  [105.5, 62, 8, -50, 87.8, 76.2],
 ];
-const keyed = (keys: [number, number, number][], t: number) => {
-  for (let i = 1; i < keys.length; i++) {
-    const [t1, x1, y1] = keys[i];
-    const [t0, x0, y0] = keys[i - 1];
-    if (t <= t1) { const u = (t - t0) / (t1 - t0); return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u]; }
-  }
-  return [keys[keys.length - 1][1], keys[keys.length - 1][2]];
+const spline = (pts: number[][], t: number) => {
+  const n = pts.length - 1;
+  const x = Math.min(n - 1e-6, Math.max(0, t) * n);
+  const i = Math.floor(x);
+  const u = x - i;
+  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+  return p1.map((_, j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u * u + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u * u * u));
 };
-const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 /** Linker Arm mit Teetasse. sip 0: Tasse steht auf dem Brett, 1: an den Lippen, leicht gekippt. */
 function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number; vb: string }) {
@@ -664,22 +667,18 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
     const id = sip.addListener(({ value }) => setS(value));
     return () => sip.removeListener(id);
   }, [sip]);
-  // Tassenmitte wandert auf einem Bogen vom Brett zum Mund, kippt erst kurz vor den Lippen
-  const t = s;
-  const P0 = [88, 96], P1 = [84, 74], P2 = [98.4, 58.6];
-  const cx = (1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0];
-  const cy = (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1];
-  const th = 26 * smooth(0.45, 1, t) - 3 * smooth(0, 0.3, t) * (1 - smooth(0.45, 0.8, t));
+  const [cx, cy, th, handDeg, ex, ey] = spline(SIP_KEYS, s);
   const r = (th * Math.PI) / 180;
-  // Henkel zeigt nach außen (links), die Hand greift ihn von außen, der Rand zeigt zum Mund
-  const gx = -10.4, gy = -1.4;
-  const hx = cx + gx * Math.cos(r) - gy * Math.sin(r);
-  const hy = cy + gx * Math.sin(r) + gy * Math.cos(r);
-  // Ellbogen nach Vorbild echter Trinkhaltung von vorn: Er bleibt eng am Körper, wandert beim Anheben
-  // nur leicht nach innen und oben vor die Brust; der Unterarm steht am Ende fast senkrecht zum Kinn.
-  const elbow = keyed(ELBOW_KEYS, t);
+  // Henkel zeigt nach außen (links): die Faust sitzt am Henkel, das Handgelenk kurz dahinter
+  const gx = cx - 9 * Math.cos(r) + 1.5 * Math.sin(r);
+  const gy = cy - 9 * Math.sin(r) - 1.5 * Math.cos(r);
+  const ha = (handDeg * Math.PI) / 180;
+  const hx = gx - 2 * Math.cos(ha);
+  const hy = gy - 2 * Math.sin(ha);
   return (
     <Layer w={w} h={h} vb={vb}>
+      {/* Arm liegt hinter der Tasse, die Hand davor */}
+      <Arm shoulder={SHOULDER_L} elbow={[ex, ey]} wrist={[hx, hy]} />
       <G transform={`translate(${cx} ${cy}) rotate(${th}) scale(-1 1) translate(-82 -97)`}>
         <Path d="M76.4 89.6 L87.6 89.6 L87 100.6 Q86.6 104 83 104 L81 104 Q77.4 104 77 100.6 Z" fill={C.pink} stroke={C.ink} strokeWidth={1.3} strokeLinejoin="round" />
         <Path d="M87.4 92.4 Q91.8 92.4 91.6 96 Q91.4 99.4 86.8 99" stroke={C.ink} strokeWidth={1.3} fill="none" strokeLinecap="round" />
@@ -687,9 +686,8 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
         <Path d="M78.4 89.8 Q77 92 75.6 94.6" stroke={C.ink} strokeWidth={0.6} fill="none" />
         <Rect x={73.8} y={94.4} width={3.6} height={4} rx={0.5} fill={BRASS} />
       </G>
-      <Arm shoulder={SHOULDER_L} elbow={elbow} wrist={[hx - 0.2, hy - 0.2]} />
-      {/* Hand umfasst den Henkel, Daumen oben */}
-      <Hand x={hx} y={hy} angle={20 + th} />
+      {/* Faust umschließt den Henkel, Daumen oben */}
+      <Hand x={hx} y={hy} angle={handDeg} fist />
     </Layer>
   );
 }
