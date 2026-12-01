@@ -14,7 +14,7 @@ const INK = '#2a211c';
 const SLEEVE = '#f6f3ec';
 const SLEEVE_SHADE = '#dcdcd4';
 const LID = '#cd9d7c';
-const SHOULDER: Pt = [598, 566];
+const SHOULDER: Pt = [598, 570];
 const WRIST0: Pt = [517, 695]; // Handgelenk der Hand mit Becher im Bild
 const RIM: Pt = [55, -15]; // Becherrand relativ zum Handgelenk
 const HEAD_PIVOT: Pt = [672, 500];
@@ -22,11 +22,11 @@ type Pt = [number, number];
 
 // Trinkbewegung: Schlüsselposen (Anteil, Ellbogen x/y, Handgelenk x/y, Kippwinkel).
 // Am Ende liegt der Becherrand an den Lippen; das Handgelenk wird daraus berechnet.
-const LIPS: Pt = [662, 456];
+const LIPS: Pt = [636, 452]; // Becher seitlich am Mund, wie im Referenz-GIF
 const SIP_KEYS: number[][] = [
   [0, 553, 630, 517, 695, 0],
-  [0.45, 536, 622, 568, 592, -3],
-  [1, 540, 602, NaN, NaN, -6],
+  [0.45, 546, 636, 545, 585, 5],
+  [1, 548, 640, NaN, NaN, 12],
 ];
 {
   const last = SIP_KEYS[2];
@@ -171,10 +171,11 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
   }, []);
 
   const { E, W, th } = sipPose(a.sip);
-  const headRot = -2.5 * Math.sin((Math.PI / 2) * a.sip) ** 2 + 2.5 * a.talk;
+  const headRot = -4 * Math.sin((Math.PI / 2) * a.sip) ** 2 + 2.5 * a.talk;
   const headDy = -2 * a.sip - 1.5 * a.talk;
   const eyesClosed = a.blink > 0.5 || a.sip > 0.86;
-  const upper = seg(SHOULDER, E, 40, 34) + circ(SHOULDER, 20) + circ(E, 17);
+  const upper = seg(SHOULDER, E, 40, 34) + circ(E, 17);
+  const cap = circ(SHOULDER, 19);
   const fore = seg(E, W, 34, 30) + circ(E, 17);
   const c = a.cloud;
   const cloudOp = (c <= 0 ? 0 : c < 1 ? Math.min(1, c / 0.6) : Math.max(0, 2 - c)) * (1 - a.talk);
@@ -183,7 +184,7 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
   const [cdx, cdy, mirror] = CLOUD_SPOTS[spot];
   const ccx = 600 + cdx, ccy = 432 + cdy + cloudY; // Wolke wächst aus der Ecke zum Kopf hin
   const cloudTf = `translate(${ccx} ${ccy}) scale(${cloudS}) translate(${-600} ${-432})`;
-  const steamOp = Math.max(0, 1 - a.sip * 8);
+  const steamOp = Math.max(0, 1 - a.sip * 3);
   const sw = Math.sin(a.steam * Math.PI * 2) * 2.5;
 
   return (
@@ -221,6 +222,9 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
         <Path d={upper} fill={INK} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
         <Path d={fore} fill={INK} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
         <Path d={upper} fill={SLEEVE} />
+        {/* Schulter: rund, nur außen mit Linie */}
+        <Path d={cap} fill={SLEEVE} />
+        <Path d={`M${SHOULDER[0] + 4} ${SHOULDER[1] - 19.6} A20 20 0 0 0 ${SHOULDER[0] - 20} ${SHOULDER[1] + 2}`} stroke={INK} strokeWidth={2.6} fill="none" strokeLinecap="round" />
         <Path d={fore} fill={SLEEVE} />
         <Path d={shade(SHOULDER, E, 40, 34)} fill={SLEEVE_SHADE} />
         <Path d={shade(E, W, 34, 30)} fill={SLEEVE_SHADE} />
