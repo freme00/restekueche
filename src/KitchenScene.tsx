@@ -427,7 +427,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
         <Layer w={w} h={h} vb={vb}>
           {/* Lesepause: Teetasse mit Herzchen und Teebeutel, daneben das aufgeschlagene Kochbuch */}
           {/* Abdruck der Tasse auf dem Brett (bleibt, wenn sie trinkt) */}
-          <Path d="M77.6 104.2 L86.4 104.2" stroke={C.ink} strokeWidth={0.8} opacity={0.4} />
+          <Path d="M83.6 103.2 L92.4 103.2" stroke={C.ink} strokeWidth={0.8} opacity={0.4} />
           <Book />
         </Layer>
       )}
@@ -555,8 +555,8 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
           {/* Dampf aus der Tasse */}
           <Animated.View style={[full, { opacity: Animated.multiply(sway.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.9, 0.35] }), sip.interpolate({ inputRange: [0, 0.15], outputRange: [1, 0], extrapolate: 'clamp' })) }]} pointerEvents="none">
             <Layer w={w} h={h} vb={vb}>
-              <Path d="M80 87 c-1.6 -1.8 1.6 -3.4 0 -5.4 c-1.2 -1.4 0.8 -2.6 0.4 -3.6" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
-              <Path d="M84.4 87 c-1.6 -1.8 1.6 -3.4 0 -5.4" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+              <Path d="M86 86 c-1.6 -1.8 1.6 -3.4 0 -5.4 c-1.2 -1.4 0.8 -2.6 0.4 -3.6" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+              <Path d="M90.4 86 c-1.6 -1.8 1.6 -3.4 0 -5.4" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
             </Layer>
           </Animated.View>
           {/* rechter Arm: Ellbogen angewinkelt, Hand liegt locker auf der Buchseite */}
@@ -640,8 +640,8 @@ function Book() {
 }
 
 const SHOULDER_L = [97.6, 72.4];
-const UPPER = 13.6; // Oberarm
-const FORE = 12.2; // Unterarm bis zur Hand
+const UPPER = 15.6; // Oberarm
+const FORE = 14.8; // Unterarm bis zur Hand
 const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 /** Linker Arm mit Teetasse. sip 0: Tasse steht auf dem Brett, 1: an den Lippen, leicht gekippt. */
@@ -653,13 +653,13 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
   }, [sip]);
   // Tassenmitte wandert auf einem Bogen vom Brett zum Mund, kippt erst kurz vor den Lippen
   const t = s;
-  const P0 = [82, 97], P1 = [78, 72], P2 = [98, 59.5];
+  const P0 = [88, 96], P1 = [83, 72], P2 = [98.6, 58];
   const cx = (1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0];
   const cy = (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1];
-  const th = 30 * smooth(0.45, 1, t) - 4 * smooth(0, 0.3, t) * (1 - smooth(0.45, 0.8, t));
+  const th = 26 * smooth(0.45, 1, t) - 3 * smooth(0, 0.3, t) * (1 - smooth(0.45, 0.8, t));
   const r = (th * Math.PI) / 180;
-  // Griffpunkt am Henkel (relativ zur Tassenmitte) und daraus die Hand
-  const gx = 10.4, gy = -1.4;
+  // Henkel zeigt nach außen (links), die Hand greift ihn von außen, der Rand zeigt zum Mund
+  const gx = -10.4, gy = -1.4;
   const hx = cx + gx * Math.cos(r) - gy * Math.sin(r);
   const hy = cy + gx * Math.sin(r) + gy * Math.cos(r);
   // Ellbogen aus Ober- und Unterarmlänge (Ellbogen zeigt nach außen unten)
@@ -670,20 +670,21 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
   const ux = (hx - sx) / d, uy = (hy - sy) / d;
   const mx = sx + a * ux, my = sy + a * uy;
   const e1 = [mx - hh * uy, my + hh * ux], e2 = [mx + hh * uy, my - hh * ux];
-  // Ellbogen: bei abgestellter Tasse locker nach außen, beim Trinken tief vor dem Körper
-  const elbow = e1[0] - 2 * e1[1] < e2[0] - 2 * e2[1] ? e1 : e2;
+  // Ellbogen: bei abgestellter Tasse nach außen (Arm geht nicht über die Tasse), beim Trinken tief seitlich
+  const kk = 2 * smooth(0.2, 0.6, t);
+  const elbow = e1[0] - kk * e1[1] < e2[0] - kk * e2[1] ? e1 : e2;
   return (
     <Layer w={w} h={h} vb={vb}>
-      <G transform={`translate(${cx} ${cy}) rotate(${th}) translate(-82 -97)`}>
+      <G transform={`translate(${cx} ${cy}) rotate(${th}) scale(-1 1) translate(-82 -97)`}>
         <Path d="M76.4 89.6 L87.6 89.6 L87 100.6 Q86.6 104 83 104 L81 104 Q77.4 104 77 100.6 Z" fill={C.pink} stroke={C.ink} strokeWidth={1.3} strokeLinejoin="round" />
         <Path d="M87.4 92.4 Q91.8 92.4 91.6 96 Q91.4 99.4 86.8 99" stroke={C.ink} strokeWidth={1.3} fill="none" strokeLinecap="round" />
         <Path d="M82 99.6 C79.4 97.6 79.8 95.2 81.2 95.2 Q82 95.2 82 96.2 Q82 95.2 82.8 95.2 C84.2 95.2 84.6 97.6 82 99.6 Z" fill={C.red} />
         <Path d="M78.4 89.8 Q77 92 75.6 94.6" stroke={C.ink} strokeWidth={0.6} fill="none" />
         <Rect x={73.8} y={94.4} width={3.6} height={4} rx={0.5} fill={BRASS} />
       </G>
-      <Arm shoulder={SHOULDER_L} elbow={elbow} wrist={[hx + 0.2, hy - 0.2]} />
+      <Arm shoulder={SHOULDER_L} elbow={elbow} wrist={[hx - 0.2, hy - 0.2]} />
       {/* Hand umfasst den Henkel, Daumen oben */}
-      <Hand x={hx} y={hy} angle={160 + th} />
+      <Hand x={hx} y={hy} angle={20 + th} />
     </Layer>
   );
 }
