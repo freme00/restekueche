@@ -10,6 +10,7 @@ import {
   Animated,
   Alert,
   Easing,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -25,7 +26,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CookMode } from './src/CookMode';
 import { DishArt } from './src/DishArt';
-import { KitchenScene } from './src/KitchenScene';
+import { CUTTING, CUTTING_RATIO } from './src/cuttingArt';
 import { VickyScene, VICKY_RATIO } from './src/VickyScene';
 import { Flourish, Vignette } from './src/Vignette';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -93,7 +94,7 @@ function Main() {
   const heroH = Math.round(Math.min(wide ? 200 * lay.hs : Math.min(180, Math.max(112, lay.height - 552)), colW / VICKY_RATIO));
   const shortPhone = !wide && lay.height < 740;
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
-  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.5)));
+  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.78)));
   const [step, setStep] = useState<Step>(0);
   // Startseite breit: Köchin steht unten links auf der Fußlinie, so groß wie der Platz unter dem Text erlaubt
   const [viewH, setViewH] = useState(0);
@@ -570,7 +571,7 @@ function Main() {
                 </View>
                 {busy && (
                   <View style={{ alignItems: 'center', marginTop: lay.height < 700 ? 14 : 28, gap: 12 }}>
-                    <KitchenScene width={sceneW} />
+                    <Image source={{ uri: CUTTING }} style={{ width: sceneW, height: Math.round(sceneW / CUTTING_RATIO) }} resizeMode="contain" accessibilityLabel="Zeichnung: Vicky schneidet am Tresen eine Möhre in Scheiben" />
                     <LoadingLine items={pantry} />
                   </View>
                 )}
