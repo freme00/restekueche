@@ -100,6 +100,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const sway = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
   const page = useRef(new Animated.Value(0)).current; // Seite umblättern (nur Startseite)
+  const sip = useRef(new Animated.Value(0)).current; // Schluck aus der Tasse: 0 Tasse steht, 1 an den Lippen
   // Herz erscheint jedes Mal an einer anderen Stelle rund um den Kopf
   const [heartAt, setHeartAt] = useState(0);
   useEffect(() => {
@@ -169,19 +170,6 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
     if (reduceMotion()) return;
     const ease = Easing.inOut(Easing.sin);
     const loops = mini ? [
-      // Startseite: sie blättert im Kochbuch, findet etwas Schönes, ein Herzchen in der Denkblase
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(1800),
-          Animated.timing(page, { toValue: 1, duration: 760, easing: ease, useNativeDriver: ND }),
-          Animated.timing(page, { toValue: 0, duration: 0, useNativeDriver: ND }),
-          Animated.delay(300),
-          // Herz ploppt auf, bleibt kurz stehen, schwebt dann zügig nach oben und verblasst
-          Animated.timing(heart, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: ND }),
-          Animated.timing(heart, { toValue: 2, duration: 2200, easing: Easing.out(Easing.sin), useNativeDriver: ND }),
-          Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
-        ]),
-      ),
       Animated.loop(
         Animated.sequence([
           Animated.timing(sway, { toValue: 1, duration: 2600, easing: ease, useNativeDriver: ND }),
@@ -205,15 +193,50 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       ),
     ];
     loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [chop, steam, sway, heart, page, mini]);
+    // Startseite: sie blättert im Kochbuch, findet etwas Schönes (Herz in der Gedankenwolke)
+    // und trinkt ab und zu in Ruhe einen Schluck Tee, in unregelmäßigen Abständen
+    let alive = true;
+    let current: Animated.CompositeAnimation | null = null;
+    let sinceSip = 0;
+    const cycle = () => {
+      if (!alive || !mini) return;
+      const steps: Animated.CompositeAnimation[] = [
+        Animated.delay(1800),
+        Animated.timing(page, { toValue: 1, duration: 760, easing: ease, useNativeDriver: ND }),
+        Animated.timing(page, { toValue: 0, duration: 0, useNativeDriver: ND }),
+        Animated.delay(300),
+        Animated.timing(heart, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: ND }),
+        Animated.timing(heart, { toValue: 2, duration: 2200, easing: Easing.out(Easing.sin), useNativeDriver: ND }),
+        Animated.timing(heart, { toValue: 0, duration: 0, useNativeDriver: ND }),
+      ];
+      sinceSip += 1;
+      if (sinceSip >= 2 && Math.random() < 0.55 + sinceSip * 0.1) {
+        sinceSip = 0;
+        steps.push(
+          Animated.delay(500 + Math.random() * 900),
+          Animated.timing(sip, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }),
+          Animated.delay(900 + Math.random() * 500),
+          Animated.timing(sip, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }),
+          Animated.delay(400),
+        );
+      }
+      current = Animated.sequence(steps);
+      current.start(({ finished }) => finished && cycle());
+    };
+    cycle();
+    return () => {
+      alive = false;
+      current?.stop();
+      loops.forEach((l) => l.stop());
+    };
+  }, [chop, steam, sway, heart, page, sip, mini]);
 
   const armRot = chop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-11deg'] });
   const lampRot = sway.interpolate({ inputRange: [0, 1], outputRange: ['-1.6deg', '1.6deg'] });
   // look: 0 = liest im Buch, 1 = schaut hoch (weich überblendet)
   const headDeg = Animated.add(
     Animated.multiply(sway.interpolate({ inputRange: [0, 1], outputRange: mini ? [4, 8] : [-2.5, 2.5] }), look.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
-    look.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }),
+    Animated.add(look.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }), sip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -2, -6] })),
   );
   const headRot = headDeg.interpolate({ inputRange: [-10, 10], outputRange: ['-10deg', '10deg'] });
   const shiftX = Animated.multiply(shift, k);
@@ -403,11 +426,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       {mini && (
         <Layer w={w} h={h} vb={vb}>
           {/* Lesepause: Teetasse mit Herzchen und Teebeutel, daneben das aufgeschlagene Kochbuch */}
-          <Path d="M76.4 89.6 L87.6 89.6 L87 100.6 Q86.6 104 83 104 L81 104 Q77.4 104 77 100.6 Z" fill={C.pink} stroke={C.ink} strokeWidth={1.3} strokeLinejoin="round" />
-          <Path d="M87.4 92.4 Q91.8 92.4 91.6 96 Q91.4 99.4 86.8 99" stroke={C.ink} strokeWidth={1.3} fill="none" strokeLinecap="round" />
-          <Path d="M82 99.6 C79.4 97.6 79.8 95.2 81.2 95.2 Q82 95.2 82 96.2 Q82 95.2 82.8 95.2 C84.2 95.2 84.6 97.6 82 99.6 Z" fill={C.red} />
-          <Path d="M78.4 89.8 Q77 92 75.6 94.6" stroke={C.ink} strokeWidth={0.6} fill="none" />
-          <Rect x={73.8} y={94.4} width={3.6} height={4} rx={0.5} fill={BRASS} />
+          {/* Abdruck der Tasse auf dem Brett (bleibt, wenn sie trinkt) */}
           <Path d="M77.6 104.2 L86.4 104.2" stroke={C.ink} strokeWidth={0.8} opacity={0.4} />
           <Book />
         </Layer>
@@ -532,13 +551,9 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
             </Layer>
           </Animated.View>
           {/* linker Arm: Ellbogen locker angewinkelt, Hand hält den Henkel der Teetasse */}
-          <Layer w={w} h={h} vb={vb}>
-<Arm shoulder={[97.6, 72.4]} elbow={[93.6, 87.4]} wrist={[92.6, 95.4]} />
-            {/* Hand umfasst den Henkel, Daumen oben */}
-            <Hand x={92.4} y={95.6} angle={160} />
-          </Layer>
+          <DrinkArm sip={sip} w={w} h={h} vb={vb} />
           {/* Dampf aus der Tasse */}
-          <Animated.View style={[full, { opacity: sway.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.9, 0.35] }) }]} pointerEvents="none">
+          <Animated.View style={[full, { opacity: Animated.multiply(sway.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.9, 0.35] }), sip.interpolate({ inputRange: [0, 0.15], outputRange: [1, 0], extrapolate: 'clamp' })) }]} pointerEvents="none">
             <Layer w={w} h={h} vb={vb}>
               <Path d="M80 87 c-1.6 -1.8 1.6 -3.4 0 -5.4 c-1.2 -1.4 0.8 -2.6 0.4 -3.6" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
               <Path d="M84.4 87 c-1.6 -1.8 1.6 -3.4 0 -5.4" stroke={C.mut} strokeWidth={0.8} fill="none" strokeLinecap="round" />
@@ -621,6 +636,55 @@ function Book() {
       <Path d="M168.4 99.6 C166.6 98.2 166.8 96.8 167.8 96.8 Q168.4 96.8 168.4 97.5 Q168.4 96.8 169 96.8 C170 96.8 170.2 98.2 168.4 99.6 Z" fill={C.red} />
       <Path d="M150 104 L150.6 108" stroke={C.red} strokeWidth={1.2} />
     </>
+  );
+}
+
+const SHOULDER_L = [97.6, 72.4];
+const UPPER = 13.6; // Oberarm
+const FORE = 12.2; // Unterarm bis zur Hand
+const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+
+/** Linker Arm mit Teetasse. sip 0: Tasse steht auf dem Brett, 1: an den Lippen, leicht gekippt. */
+function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number; vb: string }) {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    const id = sip.addListener(({ value }) => setS(value));
+    return () => sip.removeListener(id);
+  }, [sip]);
+  // Tassenmitte wandert auf einem Bogen vom Brett zum Mund, kippt erst kurz vor den Lippen
+  const t = s;
+  const P0 = [82, 97], P1 = [78, 72], P2 = [98, 59.5];
+  const cx = (1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0];
+  const cy = (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1];
+  const th = 30 * smooth(0.45, 1, t) - 4 * smooth(0, 0.3, t) * (1 - smooth(0.45, 0.8, t));
+  const r = (th * Math.PI) / 180;
+  // Griffpunkt am Henkel (relativ zur Tassenmitte) und daraus die Hand
+  const gx = 10.4, gy = -1.4;
+  const hx = cx + gx * Math.cos(r) - gy * Math.sin(r);
+  const hy = cy + gx * Math.sin(r) + gy * Math.cos(r);
+  // Ellbogen aus Ober- und Unterarmlänge (Ellbogen zeigt nach außen unten)
+  const [sx, sy] = SHOULDER_L;
+  const d = Math.min(UPPER + FORE - 0.01, Math.hypot(hx - sx, hy - sy));
+  const a = (UPPER * UPPER - FORE * FORE + d * d) / (2 * d);
+  const hh = Math.sqrt(Math.max(0, UPPER * UPPER - a * a));
+  const ux = (hx - sx) / d, uy = (hy - sy) / d;
+  const mx = sx + a * ux, my = sy + a * uy;
+  const e1 = [mx - hh * uy, my + hh * ux], e2 = [mx + hh * uy, my - hh * ux];
+  // Ellbogen: bei abgestellter Tasse locker nach außen, beim Trinken tief vor dem Körper
+  const elbow = e1[0] - 2 * e1[1] < e2[0] - 2 * e2[1] ? e1 : e2;
+  return (
+    <Layer w={w} h={h} vb={vb}>
+      <G transform={`translate(${cx} ${cy}) rotate(${th}) translate(-82 -97)`}>
+        <Path d="M76.4 89.6 L87.6 89.6 L87 100.6 Q86.6 104 83 104 L81 104 Q77.4 104 77 100.6 Z" fill={C.pink} stroke={C.ink} strokeWidth={1.3} strokeLinejoin="round" />
+        <Path d="M87.4 92.4 Q91.8 92.4 91.6 96 Q91.4 99.4 86.8 99" stroke={C.ink} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+        <Path d="M82 99.6 C79.4 97.6 79.8 95.2 81.2 95.2 Q82 95.2 82 96.2 Q82 95.2 82.8 95.2 C84.2 95.2 84.6 97.6 82 99.6 Z" fill={C.red} />
+        <Path d="M78.4 89.8 Q77 92 75.6 94.6" stroke={C.ink} strokeWidth={0.6} fill="none" />
+        <Rect x={73.8} y={94.4} width={3.6} height={4} rx={0.5} fill={BRASS} />
+      </G>
+      <Arm shoulder={SHOULDER_L} elbow={elbow} wrist={[hx + 0.2, hy - 0.2]} />
+      {/* Hand umfasst den Henkel, Daumen oben */}
+      <Hand x={hx} y={hy} angle={160 + th} />
+    </Layer>
   );
 }
 
