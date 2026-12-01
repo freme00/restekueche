@@ -4,7 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { DishArt } from './DishArt';
 import { Seal } from './Seal';
 import { PlateIllustration } from './Illustration';
-import { EASE, Hov, ND, reduceMotion } from './motion';
+import { EASE, Hov, ND, PopIn, reduceMotion } from './motion';
 import type { Suggestion } from './recipes';
 import { BTN, C, F, HAIRLINE } from './theme';
 import { mentions, minutesIn, timerPurpose } from './cooktext';
@@ -39,10 +39,21 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewH]);
 
+  // sanftes Hereingleiten beim Öffnen
+  const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (r) {
+    if (!r) return enter.setValue(0);
+    if (reduceMotion()) return enter.setValue(1);
+    Animated.timing(enter, { toValue: 1, duration: 260, easing: EASE, useNativeDriver: ND }).start();
+  }, [!!r]);
+  // gleiches Rezept wieder geöffnet: Seite und Wecker bleiben, wie sie waren
+  const openName = useRef('');
+  useEffect(() => {
+    if (r && r.name !== openName.current) {
+      openName.current = r.name;
       setPage(0);
       pageRef.current = 0;
+      setTimers([]);
     }
   }, [r]);
 
@@ -82,10 +93,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     return () => clearInterval(id);
   }, [timers.length]);
   useEffect(() => {
-    if (!r) {
-      setTimers([]);
-      setPicker(false);
-    }
+    if (!r) setPicker(false);
   }, [r]);
   const leftOf = (t: Wecker) => Math.max(0, Math.ceil((t.end - now) / 1000));
   // klingelt beim Ablaufen und noch zweimal nach, solange niemand abstellt
@@ -157,6 +165,9 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      // Enter/Leertaste auf einem Knopf lösen den Knopf aus, nicht das Blättern
+      const el = e.target as HTMLElement | null;
+      if ((e.key === 'Enter' || e.key === ' ') && el?.closest?.('[role="button"],button,a')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         goRef.current(pageRef.current + 1);
@@ -179,7 +190,13 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const len = stepText.length;
   // lange Schritte bekommen kleinere Schrift, damit alles ohne Scrollen passt
   const small = height < 720; // kleines Fenster oder kleines iPhone
-  const textBase = wide ? (len > 240 ? 28 : len > 140 ? 32 : 40) : len > 240 ? (small ? 18 : 20) : len > 140 ? (small ? 21 : 23) : small ? 24 : 28;
+  const roomy = width >= 600;
+  const tall = height >= 1000;
+  const textBase =
+    wide || roomy
+      ? Math.round((len > 240 ? 30 : len > 140 ? 34 : 42) * (tall ? 1.15 : 1))
+      : len > 240 ? (small ? 19 : 22) : len > 140 ? (small ? 22 : 25) : small ? 26 : 30;
+  const longStep = len > 140;
   const noBase = len > 140 ? (wide ? 110 : small ? 60 : 84) : wide ? (small ? 150 : 200) : small ? 100 : 140;
   const textSize = Math.max(16, Math.round(textBase * Math.max(fit, 0.6)));
   const noSize = Math.max(44, Math.round(noBase * fit * fit));
@@ -192,15 +209,15 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const stepLeft = stepTimer ? leftOf(stepTimer) : 0;
 
   return (
-    <View style={[StyleSheet.absoluteFill, s.wrap]}>
+    <Animated.View style={[StyleSheet.absoluteFill, s.wrap, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}>
       {/* Kopf: Titel, Fortschritt, Schließen */}
       <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         <View style={{ transform: [{ rotate: '-10deg' }] }}>
-          <Seal size={wide ? 96 : 68} />
+          <Seal size={wide ? 96 : 54} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.kicker}>KOCHMODUS</Text>
-          <Text style={s.title} numberOfLines={1}>
+          <Text style={[s.title, !wide && { fontSize: 22, lineHeight: 24 }]} numberOfLines={wide ? 1 : 2}>
             {r.name.toUpperCase()}
           </Text>
         </View>
@@ -211,7 +228,10 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
           hoverStyle={{ backgroundColor: C.pink }}
           accessibilityLabel="Wecker stellen"
         >
-          <Text style={s.addBtnText}>{wide ? '⏱ + Wecker' : '+ ⏱'}</Text>
+          <View style={s.tLine}>
+            <AlarmClock size={wide ? 20 : 22} />
+            {wide && <Text style={s.addBtnText}>Wecker</Text>}
+          </View>
         </Hov>
         <Hov onPress={onClose} hitSlop={10} style={s.close} accessibilityLabel="Kochmodus beenden" hoverStyle={{ backgroundColor: C.pink }}>
           <Text style={s.closeX}>×</Text>
@@ -236,7 +256,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                     {t.label}
                   </Text>
                   <View style={s.tLine}>
-                    {done && <AlarmClock size={20} color={C.paper} ringing />}
+                    {done && <AlarmClock size={20} color={C.paper} ringing={!ringing} />}
                     <Text style={done ? s.tDone : s.tTime}>{done ? 'Zeit ist um!' : mmss(sec)}</Text>
                     {!done && <Text style={s.tWhere}>{where}</Text>}
                   </View>
@@ -258,6 +278,8 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                 style={[s.pickInput, { width: wide ? 200 : '100%' }]}
                 accessibilityLabel="Wofür ist der Wecker?"
                 maxLength={28}
+                onSubmitEditing={() => addTimer(0, 5, pickName.trim() || 'Eigener Wecker')}
+                returnKeyType="done"
               />
               {[3, 5, 10, 15, 20, 30].map((m) => (
                 <Hov key={m} onPress={() => addTimer(0, m, pickName.trim() || 'Eigener Wecker')} style={s.pickBtn} hoverStyle={{ backgroundColor: C.pink }} accessibilityLabel={`Wecker auf ${m} Minuten`}>
@@ -303,7 +325,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   <Text style={s.of}>
                     SCHRITT {page} VON {steps.length}
                   </Text>
-                  <Text style={[s.stepText, { fontSize: textSize, lineHeight: Math.round(textSize * 1.4), marginTop: Math.round(26 * fit) }]}>{stepText}</Text>
+                  <Text style={[s.stepText, { fontSize: textSize, lineHeight: Math.round(textSize * 1.4), marginTop: Math.round(26 * fit) }, (wide || roomy) && { maxWidth: 760 }, longStep && { textAlign: 'left', alignSelf: 'stretch' }, longStep && (wide || roomy) && { alignSelf: 'center' }]}>{stepText}</Text>
                   {inStep.length > 0 && (
                     <View style={[s.ingWrap, { marginTop: 18 }]}>
                       {inStep.map((it, i) => (
@@ -321,14 +343,31 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                       hoverStyle={{ backgroundColor: C.pink }}
                       accessibilityLabel={`Wecker auf ${mins} Minuten stellen`}
                     >
-                      <Text style={s.timerBtnText}>⏱ Wecker für „{timerPurpose(stepText, ingredients.map((it) => it.x), page)}“ · {mins} Min.</Text>
+                      <View style={s.tLine}>
+                        <AlarmClock size={22} />
+                        <Text style={s.timerBtnText}>{`Wecker · ${mins}\u00A0Min.`}</Text>
+                      </View>
+                      <Text style={s.timerFor} numberOfLines={1}>für „{timerPurpose(stepText, ingredients.map((it) => it.x), page)}“</Text>
                     </Hov>
                   )}
                   {!!stepTimer && (
-                    <Hov onPress={() => removeTimer(stepTimer.id)} style={[s.timerBtn, stepLeft === 0 && { backgroundColor: C.red, borderColor: C.red }]} hoverStyle={{ opacity: 0.85 }} accessibilityLabel="Wecker abstellen">
+                    <Hov
+                      onPress={() => stepLeft === 0 && removeTimer(stepTimer.id)}
+                      disabled={stepLeft > 0}
+                      style={[s.timerBtn, stepLeft === 0 && { backgroundColor: C.red, borderColor: C.red }, stepLeft > 0 && { borderStyle: 'dashed' }]}
+                      hoverStyle={{ opacity: 0.85 }}
+                      accessibilityLabel={stepLeft === 0 ? 'Wecker abstellen' : `Wecker läuft, noch ${mmss(stepLeft)}`}
+                    >
                       <View style={s.tLine}>
-                        {stepLeft === 0 && <AlarmClock size={24} color={C.paper} ringing />}
-                        <Text style={[s.timerBtnText, { fontSize: 22 }, stepLeft === 0 && { color: C.paper }]}>{stepLeft === 0 ? 'Zeit ist um! Abstellen ✓' : `⏱ ${mmss(stepLeft)}  ·  abbrechen`}</Text>
+                        <AlarmClock size={stepLeft === 0 ? 24 : 26} color={stepLeft === 0 ? C.paper : C.red} ringing={stepLeft === 0 && !ringing} />
+                        {stepLeft === 0 ? (
+                          <Text style={[s.timerBtnText, { fontSize: 22, color: C.paper }]}>Zeit ist um! Abstellen ✓</Text>
+                        ) : (
+                          <>
+                            <Text style={s.timerBig}>{mmss(stepLeft)}</Text>
+                            <Text style={s.timerFor}>läuft</Text>
+                          </>
+                        )}
                       </View>
                     </Hov>
                   )}
@@ -340,7 +379,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                     <PlateIllustration />
                   </View>
                   <Text style={s.done}>Guten Appetit!</Text>
-                  <Text style={s.sub}>Hmm, das duftet schon. Lass es dir schmecken!</Text>
+                  <Text style={s.sub}>Hmm, wie das duftet. Ab an den Tisch, solange es warm ist.</Text>
                   <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
                     <Seal size={Math.round((wide ? 190 : 140) * fit)} />
                   </View>
@@ -351,37 +390,40 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
         </Animated.View>
       </View>
 
-      <View style={[s.foot, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
+      <View style={[{ paddingHorizontal: wide ? 48 : 22 }, BOX]}>
+      <View style={s.foot}>
         {page > 0 ? (
-          <Hov onPress={() => go(page - 1)} style={s.backBtn} hoverStyle={{ backgroundColor: C.pink }} accessibilityLabel="Vorheriger Schritt">
+          <Hov onPress={() => go(page - 1)} style={[s.backBtn, wide && { minWidth: 190 }]} hoverStyle={{ backgroundColor: C.blush }} accessibilityLabel="Vorheriger Schritt">
             <Text style={s.backText}>← Zurück</Text>
           </Hov>
         ) : (
           <View />
         )}
-        {wide && page > 0 && page < last && <Text style={s.hint}>Pfeiltasten oder Leertaste blättern · Esc beendet</Text>}
+        {wide && page > 0 && page < last && <Text style={s.hint}>Mit Pfeiltasten oder Leertaste blättern · Esc beendet</Text>}
         {page < last ? (
-          <Hov onPress={() => go(page + 1)} style={s.nextBtn} hoverStyle={s.nextHover} accessibilityLabel="Nächster Schritt">
+          <Hov onPress={() => go(page + 1)} style={[s.nextBtn, wide && { minWidth: 190 }]} hoverStyle={s.nextHover} pressStyle={BTN.pressed} accessibilityLabel="Nächster Schritt">
             <View style={BTN.frame} pointerEvents="none" />
             <Text style={s.nextText}>{page === 0 ? 'Los geht’s →' : page === steps.length ? 'Fertig →' : 'Weiter →'}</Text>
           </Hov>
         ) : (
-          <Hov onPress={onClose} style={s.nextBtn} hoverStyle={s.nextHover}>
+          <Hov onPress={onClose} style={[s.nextBtn, !wide && { paddingHorizontal: 20, flexShrink: 1 }]} hoverStyle={s.nextHover} pressStyle={BTN.pressed}>
             <View style={BTN.frame} pointerEvents="none" />
-            <Text style={s.nextText}>Zurück zum Rezept</Text>
+            <Text style={s.nextText}>{wide ? 'Zurück zum Rezept' : 'Zum Rezept'}</Text>
           </Hov>
         )}
+      </View>
       </View>
 
       {/* Klingel-Karte: erscheint, sobald ein Wecker abgelaufen ist */}
       {ringing && (
         <View style={[StyleSheet.absoluteFill, s.ringBack]} pointerEvents="box-none">
+          <PopIn>
           <View style={[s.ringCard, { width: Math.min(380, width - 40) }]} accessibilityRole="alert">
             <AlarmClock size={wide ? 112 : 92} color={C.red} ringing />
             <Text style={s.ringTitle}>ZEIT IST UM!</Text>
             <Text style={s.ringLabel}>{ringing.label}</Text>
             {ringing.step > 0 && <Text style={s.ringWhere}>Schritt {ringing.step}</Text>}
-            <Hov onPress={() => removeTimer(ringing.id)} style={[s.nextBtn, { marginTop: 22, alignSelf: 'stretch' }]} hoverStyle={s.nextHover} accessibilityLabel="Wecker abstellen">
+            <Hov onPress={() => removeTimer(ringing.id)} style={[s.nextBtn, { marginTop: 22, alignSelf: 'stretch' }]} hoverStyle={s.nextHover} pressStyle={BTN.pressed} accessibilityLabel="Wecker abstellen">
               <View style={BTN.frame} pointerEvents="none" />
               <Text style={[s.nextText, { textAlign: 'center' }]}>Abstellen ✓</Text>
             </Hov>
@@ -398,9 +440,10 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
               </Hov>
             )}
           </View>
+          </PopIn>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -415,8 +458,8 @@ const s = StyleSheet.create({
   close: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
   closeX: { fontSize: 26, color: C.red, marginTop: -3 },
   bar: { flexDirection: 'row', gap: 6 },
-  barHit: { flex: 1, paddingVertical: 18 },
-  barSeg: { height: 4, borderRadius: 2, backgroundColor: '#E6D9BD' },
+  barHit: { flex: 1, paddingVertical: 20 },
+  barSeg: { height: 4, borderRadius: 2, backgroundColor: C.sand },
   page: { flexGrow: 1, justifyContent: 'center', paddingVertical: 28 },
   inner: { width: '100%', alignSelf: 'center', alignItems: 'center' },
   big: { fontFamily: F.display, fontSize: 56, lineHeight: 56, color: C.red, marginTop: 18, paddingTop: 6, textAlign: 'center' },
@@ -426,34 +469,36 @@ const s = StyleSheet.create({
   ingSmall: { backgroundColor: C.pink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, maxWidth: '100%', borderWidth: 1.5, borderColor: C.pink },
   ingSmallText: { fontFamily: F.body, fontSize: 14, color: C.ink },
   ingMissing: { backgroundColor: 'transparent', borderColor: C.red, borderStyle: 'dashed' },
-  ingBasic: { backgroundColor: '#EFE3C8', borderColor: '#EFE3C8' },
-  timerBtn: { marginTop: 22, borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 20, minHeight: 48, justifyContent: 'center' },
+  ingBasic: { backgroundColor: C.sand, borderColor: C.sand },
+  timerBtn: { marginTop: 22, borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 6, minHeight: 52, justifyContent: 'center', alignItems: 'center', maxWidth: '100%' },
+  timerFor: { fontFamily: F.italic, fontSize: 14, color: C.mut, textAlign: 'center' },
+  timerBig: { fontFamily: F.display, fontSize: 34, lineHeight: 38, color: C.red, paddingTop: 4, fontVariant: ['tabular-nums'] },
   timerBtnText: { fontFamily: F.semibold, fontSize: 16, color: C.red, textAlign: 'center' },
   addBtn: { borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   addBtnText: { fontFamily: F.semibold, fontSize: 15, color: C.red },
   timerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 14 },
-  tChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F6E4DF', borderRadius: 14, overflow: 'hidden', borderWidth: 1.5, borderColor: C.pink, minHeight: 52 },
+  tChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.paper, borderRadius: 2, overflow: 'hidden', borderWidth: 1.5, borderColor: C.pink, minHeight: 52 },
   tChipDone: { backgroundColor: C.red, borderColor: C.red },
-  tFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: C.pink },
+  tFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: C.blush },
   tMain: { paddingLeft: 14, paddingRight: 6, paddingVertical: 6, justifyContent: 'center' },
   tLabel: { fontFamily: F.semibold, fontSize: 13, color: C.red },
   tLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tDone: { fontFamily: F.semibold, fontSize: 17, lineHeight: 26, color: C.paper },
   tWhere: { fontFamily: F.body, fontSize: 12, color: C.mut },
-  tTime: { fontFamily: F.semibold, fontSize: 22, lineHeight: 26, color: C.ink, fontVariant: ['tabular-nums'] },
-  tX: { width: 40, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  tTime: { fontFamily: F.display, fontSize: 30, lineHeight: 32, color: C.ink, paddingTop: 3, fontVariant: ['tabular-nums'] },
+  tX: { width: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   tXText: { fontSize: 20, color: C.red },
   pick: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' },
   pickLabel: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2, color: C.mut, marginRight: 2 },
-  pickInput: { borderBottomWidth: 1, borderColor: C.red, fontFamily: F.body, fontSize: 16, color: C.ink, paddingVertical: 8, minHeight: 40 },
+  pickInput: { borderBottomWidth: 1, borderColor: C.red, fontFamily: F.body, fontSize: 16, color: C.ink, paddingVertical: 8, minHeight: 44 },
   ringBack: { backgroundColor: 'rgba(250,244,230,0.78)', alignItems: 'center', justifyContent: 'center' },
-  ringCard: { backgroundColor: C.bg, borderWidth: 1.5, borderColor: C.red, borderRadius: 18, paddingVertical: 28, paddingHorizontal: 26, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
+  ringCard: { backgroundColor: C.bg, borderWidth: 1, borderColor: C.red, borderRadius: 2, paddingVertical: 28, paddingHorizontal: 26, alignItems: 'center', shadowColor: '#EDA08F', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 8, height: 8 } },
   ringTitle: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.red, marginTop: 14, paddingTop: 4 },
   ringLabel: { fontFamily: F.semibold, fontSize: 19, color: C.ink, marginTop: 6, textAlign: 'center' },
   ringWhere: { fontFamily: F.italic, fontSize: 15, color: C.mut, marginTop: 4 },
   ringLink: { marginTop: 12, minHeight: 40, justifyContent: 'center' },
   ringLinkText: { fontFamily: F.semibold, fontSize: 15, color: C.red, textDecorationLine: 'underline' },
-  pickBtn: { borderWidth: 1, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
+  pickBtn: { borderWidth: 1, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   pickBtnText: { fontFamily: F.semibold, fontSize: 15, color: C.red },
   ingText: { fontFamily: F.body, fontSize: 17, color: C.ink, textAlign: 'center' },
   stepNo: { fontFamily: F.display, fontSize: 140, lineHeight: 136, color: C.red, paddingTop: 10 },
@@ -468,9 +513,10 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 12,
     minHeight: 76,
+    gap: 12,
   },
-  backBtn: { minHeight: 52, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 2, borderWidth: 1.5, borderColor: C.red },
-  backText: { fontFamily: F.semibold, fontSize: 16, color: C.red },
+  backBtn: BTN.ghost,
+  backText: BTN.ghostText,
   hint: { fontFamily: F.italic, fontSize: 15, color: C.ink, opacity: 0.7 },
   nextBtn: BTN.box,
   nextHover: BTN.hover,

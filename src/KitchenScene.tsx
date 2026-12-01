@@ -252,7 +252,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const headTf = { transformOrigin: px(108, 60), transform: [{ translateY: Animated.add(look.interpolate({ inputRange: [0, 1], outputRange: [0, -0.8 * k] }), sip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.6 * k, 3 * k] })) }, { rotate: headRot }, { scale: 0.93 }] };
 
   return (
-    <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
+    <View style={{ width: w, height: h }} accessibilityLabel={mini ? 'Zeichnung: Eine Köchin mit dunklem Haarknoten trinkt Tee und blättert im Kochbuch' : 'Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es'}>
       {!mini && (
         <>
       {/* ---------- Hintergrund ---------- */}

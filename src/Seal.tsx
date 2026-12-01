@@ -11,7 +11,7 @@ export function Seal({ size = 64, color = C.red }: { size?: number; color?: stri
       <Circle cx="100" cy="100" r="96" fill="none" stroke={color} strokeWidth={3} />
       <Circle cx="100" cy="100" r="88" fill="none" stroke={color} strokeWidth={1.2} />
       <Circle cx="100" cy="100" r="54" fill="none" stroke={color} strokeWidth={1.2} />
-      <SvgText fontFamily={F.display} fontSize={21} letterSpacing={6} fill={color}>
+      <SvgText fontFamily={F.display} fontSize={21} letterSpacing={5.5} fill={color}>
         <TextPath href="#sealRing" startOffset="0">
           RESTEKÜCHE · MIT LIEBE GEKOCHT ·
         </TextPath>

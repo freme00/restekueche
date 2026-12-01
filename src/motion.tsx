@@ -15,6 +15,9 @@ export const EASE = Easing.out(Easing.cubic);
 /** Blendet Inhalt beim Erscheinen weich von unten ein, optional verzögert (für Listen nacheinander). */
 export function FadeIn({ delay = 0, dy = 14, style, children }: { delay?: number; dy?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  // nach dem Einblenden ohne Deckkraft/Verschiebung weiterzeichnen: Safari lässt solche Ebenen sonst
+  // kurz verschwinden, wenn ein Knopf daneben beim Überfahren seine Ebene wechselt
+  const [done, setDone] = useState(reduce);
   useEffect(() => {
     if (reduce) return;
     Animated.timing(v, {
@@ -23,8 +26,9 @@ export function FadeIn({ delay = 0, dy = 14, style, children }: { delay?: number
       delay,
       easing: EASE,
       useNativeDriver: ND,
-    }).start();
+    }).start(({ finished }) => finished && setDone(true));
   }, [v, delay]);
+  if (done) return <Animated.View style={style}>{children}</Animated.View>;
   return (
     <Animated.View
       style={[
@@ -50,6 +54,7 @@ export function FadeIn({ delay = 0, dy = 14, style, children }: { delay?: number
 /** Lässt ein Element kurz aufploppen (z. B. eine neu eingetragene Zutat). */
 export function PopIn({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const [done, setDone] = useState(reduce);
   useEffect(() => {
     if (reduce) return;
     Animated.spring(v, {
@@ -57,8 +62,9 @@ export function PopIn({ style, children }: { style?: StyleProp<ViewStyle>; child
       friction: 6,
       tension: 140,
       useNativeDriver: ND,
-    }).start();
+    }).start(({ finished }) => finished && setDone(true));
   }, [v]);
+  if (done) return <Animated.View style={style}>{children}</Animated.View>;
   return (
     <Animated.View
       style={[
@@ -144,10 +150,10 @@ export function usePressScale() {
 
 /** Weiche CSS-Übergänge im Browser, damit Hover-Farben nicht hart umspringen. */
 const WEB_TRANSITION: any =
-  Platform.OS === 'web' ? { transitionProperty: 'background-color, opacity, transform, border-color', transitionDuration: '180ms', transitionTimingFunction: 'ease-out' } : null;
+  Platform.OS === 'web' ? { transitionProperty: 'background-color, opacity, transform, border-color, box-shadow', transitionDuration: '140ms', transitionTimingFunction: 'ease-out' } : null;
 
 /** Pressable mit Hover-Zustand (Maus am Mac). Auf dem iPhone verhält es sich wie ein normales Pressable. */
-export function Hov({ style, hoverStyle, onHoverIn, onHoverOut, ...rest }: PressableProps & { hoverStyle?: StyleProp<ViewStyle> }) {
+export function Hov({ style, hoverStyle, pressStyle, onHoverIn, onHoverOut, ...rest }: PressableProps & { hoverStyle?: StyleProp<ViewStyle>; pressStyle?: StyleProp<ViewStyle> }) {
   const [h, setH] = useState(false);
   return (
     <Pressable
@@ -160,7 +166,7 @@ export function Hov({ style, hoverStyle, onHoverIn, onHoverOut, ...rest }: Press
         setH(false);
         onHoverOut?.(e);
       }}
-      style={(st) => [WEB_TRANSITION, typeof style === 'function' ? style(st) : style, h && !rest.disabled && hoverStyle]}
+      style={(st) => [WEB_TRANSITION, typeof style === 'function' ? style(st) : style, (h || st.pressed) && !rest.disabled && (st.pressed ? (pressStyle ?? hoverStyle) : hoverStyle)]}
     />
   );
 }

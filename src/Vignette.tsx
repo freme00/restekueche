@@ -4,6 +4,18 @@ import { L, Leaf, R, Steam, Tomato, TomatoHalf, withStroke } from './DishArt';
 import type { CuisineKey } from './recipes';
 import { C } from './theme';
 
+/** Kleines Kochbuch-Ornament unter großen Überschriften: zwei Haarlinien mit Herz. */
+export function Flourish({ color = C.red }: { color?: string }) {
+  return (
+    <Svg width={120} height={14} viewBox="0 0 120 14" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Path d="M8 7.5 H50 M70 7.5 H112" stroke={C.ink} strokeWidth={0.9} strokeLinecap="round" />
+      <Circle cx="5" cy="7.5" r="1.1" fill={C.ink} />
+      <Circle cx="115" cy="7.5" r="1.1" fill={C.ink} />
+      <Path d="M60 12.4 C54.6 8.6 54.6 3.2 57.6 3.2 Q59.4 3.2 60 5.2 Q60.6 3.2 62.4 3.2 C65.4 3.2 65.4 8.6 60 12.4 Z" fill={color} />
+    </Svg>
+  );
+}
+
 // Kleine Vignetten (viewBox 64 x 48) für die Küchen- und Zeitauswahl, im selben Stil wie die Gerichte.
 const CREAM = '#FFFDF5';
 

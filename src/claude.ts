@@ -39,8 +39,8 @@ Regeln:
 - Höchstens 2 fehlende Zutaten, und nur solche, die man leicht weglassen oder ersetzen kann (Kräuter, Gewürze, Beilagen). Nenne in "missing" keine Zutat, die schon in "used" steht. Jede Zutat nur einmal.
 - "used" nennt die Vorräte der Nutzerin, die das Rezept verwendet. "basics" nennt nur Zutaten aus der Grundausstattung.
 - "timeMinutes" ist die Gesamtzeit inklusive Schnippeln und darf das Zeitlimit nicht überschreiten.
-- 4 bis 6 Schritte auf Deutsch, in der Du-Form, warm und klar. Nenne in den Schritten ungefähre Mengen, Hitze und Garzeiten.
-- "why" ist ein kurzer, liebevoller Satz, warum das Gericht genau zu diesen Resten passt.
+- 4 bis 6 Schritte auf Deutsch im klassischen Kochbuch-Stil im Infinitiv, klar und warm, z. B. "Zwiebel fein würfeln und in 1 EL Öl glasig dünsten." Nenne in den Schritten ungefähre Mengen, Hitze und Garzeiten.
+- "why" ist ein kurzer, konkreter Satz wie in einem guten Kochbuch: warum das Gericht genau zu diesen Resten passt (z. B. "Der Feta wird in der Pfanne cremig und macht die halbe Zucchini zur Hauptsache."). Keine Ausrufezeichen, keine Floskeln wie lecker oder wunderbar.
 - Passt zur gewünschten Küchenrichtung nichts Sinnvolles, halte dich lieber an die Reste und nenne trotzdem die Küche, die es geworden ist.
 - Lieber weniger, aber gute Vorschläge (2 bis 4).
 - "dish" wählt die passendste Zeichnung: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Eintopf, Chili, Risotto), suppe, curry (Curry, Dal), fladen (Quesadilla, Tortilla, Taco), wrap, pfannkuchen (auch süß), salat, brot (Brot, Toast), pizza (auch Flammkuchen), ofen (Auflauf), fisch, haehnchen (Geflügel und Fleisch), kartoffel, dip (Dips, Aufstriche), fruehstueck (Porridge, Müsli).`;

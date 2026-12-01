@@ -26,7 +26,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CookMode } from './src/CookMode';
 import { DishArt } from './src/DishArt';
 import { KitchenScene } from './src/KitchenScene';
-import { Vignette } from './src/Vignette';
+import { Flourish, Vignette } from './src/Vignette';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { PlateIllustration } from './src/Illustration';
 import { EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
@@ -80,14 +80,17 @@ function useLayout() {
   return { width, height, wide, pad, inner, hs };
 }
 const CENTER = { width: '100%' as const, maxWidth: MAXW, alignSelf: 'center' as const };
+/** Überschriften im Browser ausgewogen umbrechen (kein einzelnes Wort allein in der letzten Zeile). */
+const BALANCE: any = Platform.OS === 'web' ? { textWrap: 'balance' } : null;
 
 function Main() {
   const lay = useLayout();
   const { wide } = lay;
   const midWide = wide && lay.inner < 1000; // schmales Mac-Fenster
   // Startseite: Pfanne und kleine Köchin nebeneinander, gleiche Höhe
-  const colW = wide ? Math.min(520, (lay.inner - 64) / 2) : lay.inner;
-  const heroH = Math.round(Math.min((wide ? 200 : 180) * lay.hs, colW / 1.58));
+  const colW = wide ? Math.min(580, (lay.inner - 64) / 2) : lay.inner;
+  const heroH = Math.round(Math.min(wide ? 200 * lay.hs : Math.min(180, Math.max(112, lay.height - 552)), colW / 1.58));
+  const shortPhone = !wide && lay.height < 740;
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
   const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.5)));
   const [step, setStep] = useState<Step>(0);
@@ -95,7 +98,7 @@ function Main() {
   const [viewH, setViewH] = useState(0);
   const [textH, setTextH] = useState(0);
   const colMinH = Math.max(0, viewH - 18);
-  const heroWideH = Math.round(Math.max(110, Math.min(290, colW / 1.58, colMinH - textH - 34)));
+  const heroWideH = Math.round(Math.max(110, Math.min(360, colW / 1.58, colMinH - textH - 34)));
   const [pantry, setPantry] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [cuisine, setCuisine] = useState<CuisineKey>('alle');
@@ -192,19 +195,27 @@ function Main() {
 
   const inputY = useRef(0);
   const [undo, setUndo] = useState<string[] | null>(null);
+  const [removed, setRemoved] = useState<string | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const offerUndo = (prev: string[], what: string | null) => {
+    setUndo(prev);
+    setRemoved(what);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), 6000);
+  };
   const [hint, setHint] = useState(false);
   const [flash, setFlash] = useState<string[]>([]);
   function scrollToInput() {
     scrollRef.current?.scrollTo({ y: Math.max(0, inputY.current - 8), animated: true });
   }
 
-  function addItems() {
+  function addItems(): string[] {
     const parts = input
       .split(/[,;\n]/)
       .map((x) => x.trim().slice(0, 40))
       .filter(Boolean);
     setInput('');
-    if (!parts.length) return;
+    if (!parts.length) return pantry;
     setHint(false);
     setTimeout(scrollToInput, 50);
     const next = [...pantry];
@@ -219,15 +230,15 @@ function Main() {
       setFlash(dups);
       setTimeout(() => setFlash([]), 1600);
     }
+    return next;
   }
 
   function clearAll() {
     const doClear = () => {
-      setUndo(pantry);
+      offerUndo(pantry, null);
       setPantry([]);
       setFlash([]);
       setResults(null);
-      setTimeout(() => setUndo(null), 6000);
     };
     if (Platform.OS === 'web') return doClear();
     Alert.alert('Körbchen leeren?', 'Alle eingetragenen Reste werden entfernt.', [
@@ -237,6 +248,9 @@ function Main() {
   }
 
   const req = useRef(0);
+  const lastQuery = useRef('');
+  const queryKey = (minutes: number) => [pantry.join('|'), cuisine, minutes, persons, basics.join('|'), tools.join('|')].join('#');
+  const canGo = pantry.length > 0 || !!input.trim();
 
   /** Rezepte aus dem eingebauten Rezeptbuch; bei zu wenig Treffern auch etwas längere zeigen. */
   function fromBook(opts: { cuisine: CuisineKey; maxMinutes: number; basics: string[]; tools: string[]; persons: number }) {
@@ -250,6 +264,7 @@ function Main() {
     setMaxMinutes(minutes);
     go(3);
     setWish(wanted);
+    lastQuery.current = wanted ? '' : queryKey(minutes);
     const opts = { cuisine, maxMinutes: minutes, basics, tools, persons };
     setOpen(null);
     const id = ++req.current;
@@ -272,15 +287,25 @@ function Main() {
     setResults(null);
     setNote('');
     try {
-      const list = await suggestWithClaude({ apiKey, pantry, ...opts, wish: wanted || undefined });
+      // hängt die Anfrage, nach 40 Sekunden aufs Rezeptbuch ausweichen
+      const list = await Promise.race([
+        suggestWithClaude({ apiKey, pantry, ...opts, wish: wanted || undefined }),
+        new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 40000)),
+      ]);
       if (id !== req.current) return;
       if (list.length) {
         setResults(distinctDishes(list.map((x) => ({ ...x, cuisine: x.cuisine ? x.cuisine.charAt(0).toUpperCase() + x.cuisine.slice(1) : x.cuisine }))));
         setNote('');
-      } else book('Der Ideen-Fee ist dazu gerade nichts eingefallen, darum blättern wir in unserem Rezeptbuch.');
+      } else book('Der Ideen-Fee ist dazu nichts eingefallen, darum kommen die Ideen heute aus unserem Rezeptbuch.');
     } catch (e) {
       if (id !== req.current) return;
-      book(e instanceof AiError && e.kind === 'auth' && Platform.OS !== 'web' ? 'Der Schlüssel passt leider nicht, deshalb Ideen aus unserem Rezeptbuch.' : 'Die Ideen-Fee macht gerade Pause, darum blättern wir in unserem Rezeptbuch.');
+      book(
+        e instanceof AiError && e.kind === 'auth' && Platform.OS !== 'web'
+          ? 'Der Schlüssel passt leider nicht, deshalb Ideen aus unserem Rezeptbuch.'
+          : e instanceof Error && e.message === 'slow'
+            ? 'Die Ideen-Fee braucht heute zu lange, darum kommen die Ideen aus unserem Rezeptbuch.'
+            : 'Die Ideen-Fee macht gerade Pause, darum kommen die Ideen heute aus unserem Rezeptbuch.',
+      );
     } finally {
       if (id === req.current) setBusy(false);
     }
@@ -314,7 +339,7 @@ function Main() {
           </View>
           <View style={s.steps} onLayout={(e) => setStepsW(e.nativeEvent.layout.width)}>
             {STEPS.map((label, i) => {
-              const reachable = i === 0 || pantry.length > 0;
+              const reachable = i === 0 || pantry.length > 0 || !!input.trim();
               const active = step === i;
               return (
                 <Hov
@@ -323,7 +348,10 @@ function Main() {
                   hoverStyle={{ opacity: 0.7 }}
                   disabled={busy}
                   onPress={() => {
-                    if (reachable) return go(i as Step);
+                    if (reachable) {
+                      if (input.trim() && !addItems().length) return;
+                      return go(i as Step);
+                    }
                     setHint(true);
                     go(0);
                     setTimeout(scrollToInput, 350);
@@ -371,8 +399,8 @@ function Main() {
                   </View>
                 )}
                 <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)}>
-                  <Text style={[s.kicker, !wide && { marginTop: 14 }]}>Ein Blick in den Kühlschrank.</Text>
-                  <Text style={[s.h1, wide && s.h1Wide, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
+                  <Text style={[s.kicker, !wide && { marginTop: 14 }]}>Liebe Vicky, kurze Frage:</Text>
+                  <Text style={[s.h1, shortPhone && { fontSize: 54, lineHeight: 52 }, wide && s.h1Wide, wide && !midWide && lay.hs >= 1 && { fontSize: Math.min(132, Math.max(104, Math.round(lay.height * 0.125))), lineHeight: Math.round(Math.min(132, Math.max(104, Math.round(lay.height * 0.125))) * 0.92) }, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityLabel="Was isst noch da?">
                     {'WAS ISST\nNOCH DA?'}
                   </Text>
                 </View>
@@ -385,7 +413,7 @@ function Main() {
                 <View style={wide ? [s.colRight, { paddingTop: 0, paddingBottom: 32 }] : undefined}>
 
                 <View onLayout={(e) => (inputY.current = e.nativeEvent.layout.y)}>
-                <Section n="Erster Gang" title="Die letzten Schätze" left={wide} first={wide} />
+                {shortPhone ? <View style={{ height: 18 }} /> : <Section n="Erster Gang" title="Die letzten Schätze" left={wide} first={wide} />}
                 <View style={s.addRow}>
                   <TextInput
                     style={[s.input, { flex: 1 }]}
@@ -403,12 +431,15 @@ function Main() {
                   </Hov>
                 </View>
                 <View style={[s.chips, wide && { justifyContent: 'flex-start' }]}>
-                  {pantry.length === 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, hint && { color: C.red }]}>{hint ? 'Trag erst mindestens einen Rest ein, dann geht’s weiter.' : 'Dein Körbchen ist noch leer.'}</Text>}
+                  {pantry.length === 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, hint && { color: C.red }]}>{hint ? 'Ohne Reste keine Resteküche. Trag erst einen ein.' : 'Dein Körbchen ist noch leer.'}</Text>}
                   {pantry.map((x, i) => (
                     <PopIn key={x} style={{ maxWidth: '100%' }}>
                       <Hov
                         style={[s.chip, flash.includes(x) && s.chipFlash]}
-                        onPress={() => setPantry((p) => p.filter((_, j) => j !== i))}
+                        onPress={() => {
+                          offerUndo(pantry, x);
+                          setPantry(pantry.filter((_, j) => j !== i));
+                        }}
                         accessibilityLabel={`${x} entfernen`}
                         hoverStyle={{ backgroundColor: '#EDA08F' }}
                       >
@@ -418,21 +449,21 @@ function Main() {
                     </PopIn>
                   ))}
                 </View>
-                {flash.length > 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, { color: C.red }]}>{flash.join(', ')} {flash.length === 1 ? 'liegt' : 'liegen'} schon im Körbchen.</Text>}
-                {!!undo && pantry.length === 0 && (
+                {flash.length > 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, { color: C.red }]}>Schon im Körbchen: {flash.join(', ')}.</Text>}
+                {!!undo && (removed != null || pantry.length === 0) && (
                   <Pressable
                     onPress={() => {
                       setPantry(undo);
                       setUndo(null);
                     }}
-                    style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }]}
+                    style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }, wide && { marginLeft: -6 }]}
                     hitSlop={8}
                   >
-                    <Text style={s.link}>Rückgängig</Text>
+                    <Text style={s.link}>{removed ? `${removed} zurücklegen` : 'Rückgängig'}</Text>
                   </Pressable>
                 )}
                 {pantry.length > 0 && (
-                  <Hov onPress={clearAll} style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
+                  <Hov onPress={clearAll} style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }, wide && { marginLeft: -6 }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
                     <Text style={s.link}>Körbchen leeren</Text>
                   </Hov>
                 )}
@@ -496,7 +527,7 @@ function Main() {
 
             {step === 2 && (
               <>
-                <Section first n="Dritter Gang" title="Wie viel Hunger ist da?" big />
+                <Section first n="Dritter Gang" title="Wie eilig hat’s der Hunger?" big />
                 <Text style={s.note}>
                   {wide ? `Im Körbchen: ${pantry.join(', ')} · ${cuisineName}` : `${pantry.length} ${pantry.length === 1 ? 'Zutat' : 'Zutaten'} · ${cuisineName}`}
                 </Text>
@@ -507,6 +538,8 @@ function Main() {
                       onPress={() => {
                         if (busy) return;
                         setMaxMinutes(t.v);
+                        // gleiche Wahl wie eben: die alten Vorschläge zeigen statt neu zu fragen
+                        if (results?.length && lastQuery.current === queryKey(t.v)) return setTimeout(() => go(3), reduceMotion() ? 0 : 220);
                         setTimeout(() => findRecipes(t.v), reduceMotion() ? 0 : 220);
                       }}
                       arrow="→"
@@ -547,22 +580,22 @@ function Main() {
                       value={query}
                       onChangeText={setQuery}
                       onSubmitEditing={() => query.trim() && findRecipes(maxMinutes < 0 ? 0 : maxMinutes, query.trim())}
-                      placeholder={lay.width < 500 ? 'Ein bestimmtes Rezept? z. B. Carbonara' : 'Lust auf was Bestimmtes? z. B. Carbonara'}
+                      placeholder={lay.width < 500 ? 'Wunschgericht? z. B. Carbonara' : 'Ein bestimmtes Gericht im Sinn? z. B. Carbonara'}
                       placeholderTextColor={C.mut}
                       returnKeyType="search"
                       submitBehavior="submit"
                       accessibilityLabel="Nach einem Rezept suchen"
                     />
                     <Hov
-                      style={[s.addBtn, !query.trim() && { opacity: 0.35 }]}
+                      style={[s.addBtn, !query.trim() && s.addBtnOff]}
                       disabled={!query.trim()}
                       onPress={() => findRecipes(maxMinutes < 0 ? 0 : maxMinutes, query.trim())}
                       accessibilityLabel="Rezept suchen"
                       hoverStyle={{ opacity: 0.82 }}
                     >
                       <Svg width={20} height={20} viewBox="0 0 20 20">
-                        <Circle cx="8.5" cy="8.5" r="5.5" stroke={C.paper} strokeWidth={2} fill="none" />
-                        <Path d="M12.6 12.6 L17 17" stroke={C.paper} strokeWidth={2.2} strokeLinecap="round" />
+                        <Circle cx="8.5" cy="8.5" r="5.5" stroke={query.trim() ? C.paper : C.ink} strokeWidth={2} fill="none" />
+                        <Path d="M12.6 12.6 L17 17" stroke={query.trim() ? C.paper : C.ink} strokeWidth={2.2} strokeLinecap="round" />
                       </Svg>
                     </Hov>
                   </View>
@@ -588,7 +621,6 @@ function Main() {
                 )}
                 {!busy && !!results?.length && (
                   <>
-                    {!(wide && lay.height < 640) && <Text style={s.note}>{wide ? 'Klick auf ein Gericht, um die Zubereitung zu sehen.' : 'Tipp auf ein Gericht, um die Zubereitung zu sehen.'}</Text>}
                     <View style={[s.grid, { columnGap: tileGap, rowGap: wide ? 36 : 22 }]}>
                       {results.map((r, i) => (
                         <FadeIn key={r.name + i} delay={i * 110} dy={22}>
@@ -617,28 +649,34 @@ function Main() {
               style={s.backBtn}
               hitSlop={8}
             >
-              <Text style={s.link}>Zurück</Text>
+              <Text style={s.link}>{busy ? 'Abbrechen' : 'Zurück'}</Text>
             </Pressable>
-          ) : step === 0 && !pantry.length ? (
-            <Text style={[s.footHint, { flexShrink: 1, textAlign: 'right', marginRight: 16, flex: 1 }]}>Erst einen Rest eintragen</Text>
+          ) : step === 0 && !canGo ? (
+            <Text style={[s.footHint, { flexShrink: 1, textAlign: 'right', marginRight: 16, flex: 1 }]}>Leg erst einen Rest ins Körbchen</Text>
           ) : (
             <View />
           )}
           {step === 0 && (
-            <Hov hoverStyle={pantry.length ? s.btnHover : { backgroundColor: C.pink }}
-              style={[s.nextBtn, !pantry.length && BTN.off]}
+            <Hov hoverStyle={canGo ? s.btnHover : { backgroundColor: C.blush }} pressStyle={canGo ? BTN.pressed : undefined}
+              style={[s.nextBtn, !canGo && BTN.off]}
               onPress={() => {
-                if (pantry.length) return go(1);
+                const next = input.trim() ? addItems() : pantry;
+                if (next.length) return go(1);
                 setHint(true);
                 scrollToInput();
               }}
             >
-              <View style={[BTN.frame, !pantry.length && { borderColor: 'transparent' }]} pointerEvents="none" />
-              <Text style={[s.primaryText, !pantry.length && { color: C.red }]}>Weiter →</Text>
+              <View style={[BTN.frame, !canGo && { borderColor: 'transparent' }]} pointerEvents="none" />
+              <Text style={[s.primaryText, !canGo && { color: C.red }]}>Weiter →</Text>
+            </Hov>
+          )}
+          {(step === 1 || step === 2) && !busy && !!results?.length && lastQuery.current === queryKey(maxMinutes) && (
+            <Hov style={BTN.ghost} onPress={() => go(3)} hoverStyle={{ backgroundColor: C.blush }} accessibilityRole="button">
+              <Text style={BTN.ghostText}>Zu den Vorschlägen →</Text>
             </Hov>
           )}
           {step === 3 && !busy && (
-            <Hov style={s.nextBtn} onPress={() => findRecipes(maxMinutes < 0 ? 0 : maxMinutes)} hoverStyle={s.btnHover}>
+            <Hov style={s.nextBtn} onPress={() => findRecipes(maxMinutes < 0 ? 0 : maxMinutes)} hoverStyle={s.btnHover} pressStyle={BTN.pressed}>
               <View style={BTN.frame} pointerEvents="none" />
               <Text style={s.primaryText}>Andere Ideen</Text>
             </Hov>
@@ -665,7 +703,20 @@ function Main() {
 
 /** Titelbild der Startseite: die Köchin in einem Rundbogen, wie eine Vignette im Kochbuch. */
 // Vickys Sprüche, wenn man die Köchin antippt (in dieser Reihenfolge)
-const SAYINGS = ['Mein Freund!', 'So…', 'Bom dia', 'Entscheid du…'];
+// Sprüche der Köchin; „Mein Freund!“ kommt seltener (Gewicht 1 statt 3)
+const SAYINGS = ['Mein Freund!', 'So…', 'Bom dia', 'Entscheid du…', 'Que delícia!', 'Vamos lá!', 'Tudo bem?', 'Bom apetite!'];
+const SAY_WEIGHT = SAYINGS.map((x) => (x === 'Mein Freund!' ? 1 : 3));
+/** Zufälliger Spruch, nie zweimal derselbe hintereinander. */
+function pickSaying(prev: number | null) {
+  const total = SAY_WEIGHT.reduce((a, w, i) => a + (i === prev ? 0 : w), 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < SAYINGS.length; i++) {
+    if (i === prev) continue;
+    r -= SAY_WEIGHT[i];
+    if (r < 0) return i;
+  }
+  return prev === 0 ? 1 : 0;
+}
 
 // Sprechblase als rote "Kartusche": volle Tomatenrot-Pille, rosa Versatz, geschwungener Zipfel unten links
 function Bubble({ text, size }: { text: string; size: number }) {
@@ -695,14 +746,15 @@ function Bubble({ text, size }: { text: string; size: number }) {
 
 function HomeHero({ h }: { h: number }) {
   const [say, setSay] = useState<number | null>(null);
-  const next = useRef(0);
+  const lastSay = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pop = useRef(new Animated.Value(0)).current; // Sprechblase: 0 weg, 1 da
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const talk = () => {
     const show = () => {
-      setSay(next.current);
-      next.current = (next.current + 1) % SAYINGS.length;
+      const i = pickSaying(lastSay.current);
+      lastSay.current = i;
+      setSay(i);
       pop.setValue(0);
       Animated.spring(pop, { toValue: 1, friction: 6, tension: 90, useNativeDriver: ND }).start();
     };
@@ -722,10 +774,10 @@ function HomeHero({ h }: { h: number }) {
   const H = h + T;
   return (
     <HoverShift rotate={-1} scale={1.02}>
-      <Pressable onPress={talk} style={{ width: w, height: H }} accessibilityRole="button" accessibilityLabel="Köchin antippen">
+      <Pressable onPress={talk} style={{ width: w, height: H }} accessibilityRole="button" accessibilityLabel="Köchin, antippen für einen Spruch">
         <Svg width={w} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
           {/* Rundbogen als Rahmen: rosa Fläche, feine rote Linie etwas außen */}
-          <Path d={`M${(w - aw) / 2} ${ah + T} L${(w - aw) / 2} ${r + T} A${r} ${r} 0 0 1 ${(w + aw) / 2} ${r + T} L${(w + aw) / 2} ${ah + T} Z`} fill="#F4D6C8" />
+          <Path d={`M${(w - aw) / 2} ${ah + T} L${(w - aw) / 2} ${r + T} A${r} ${r} 0 0 1 ${(w + aw) / 2} ${r + T} L${(w + aw) / 2} ${ah + T} Z`} fill={C.blush} />
           <Path
             d={`M${(w - aw) / 2 - 7} ${ah + T} L${(w - aw) / 2 - 7} ${r + T} A${r + 7} ${r + 7} 0 0 1 ${(w + aw) / 2 + 7} ${r + T} L${(w + aw) / 2 + 7} ${ah + T}`}
             stroke={C.red}
@@ -768,7 +820,12 @@ function Section({ n, title, big, first, left }: { n: string; title: string; big
   return (
     <View style={[s.sectionWrap, first && s.sectionFirst, k < 1 && { marginTop: first ? 14 * k : 30 * k, paddingTop: first ? 4 : 16 * k }, left && { alignItems: 'flex-start' }]}>
       <Text style={[s.part, left && { textAlign: 'left' }]}>{n}</Text>
-      <Text style={[s.section, left && { textAlign: 'left' }, big && s.sectionBig, big && k < 1 && { fontSize: Math.round(42 * k), lineHeight: Math.round(44 * k) }]}>{title.toUpperCase()}</Text>
+      <Text style={[s.section, BALANCE, left && { textAlign: 'left' }, big && s.sectionBig, big && k < 1 && { fontSize: Math.round(42 * k), lineHeight: Math.round(44 * k) }]}>{title.toUpperCase()}</Text>
+      {big && (
+        <View style={{ marginTop: 8 }}>
+          <Flourish />
+        </View>
+      )}
     </View>
   );
 }
@@ -792,7 +849,7 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
           hv.onHoverOut();
         }}
         style={[s.card, { width: w }, k < 1 && { paddingTop: 28 * k, paddingBottom: 24 * k }, active && { borderColor: C.red }]}
-        hoverStyle={{ backgroundColor: '#F3E3CC' }}
+        hoverStyle={{ backgroundColor: C.blush }}
       >
         <Animated.View
           style={{
@@ -825,7 +882,7 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
         hv.onHoverOut();
       }}
       style={[s.listRow, w && { width: w, paddingHorizontal: 8, minHeight: Math.max(54, Math.round(84 * k)) }]}
-      hoverStyle={{ backgroundColor: '#F3E3CC' }}
+      hoverStyle={{ backgroundColor: C.blush }}
     >
       {!!icon && (
         <Animated.View
@@ -851,7 +908,7 @@ function Row({ onPress, title, sub, arrow, active, icon, w, card }: { onPress: (
 
 const LOADING_LINES = [
   'Die Reste werden gerade überredet …',
-  'Ein bisschen Zauberei kommt dazu …',
+  'Der Kochlöffel wird gesucht …',
   'Wir blättern im Rezeptbuch …',
   'Gleich riecht es hier gut …',
   'Noch kurz abschmecken …',
@@ -936,7 +993,12 @@ function Tools({ items, onChange }: { items: string[]; onChange: (x: string[]) =
   }
   return (
     <View style={s.tools}>
-      <Pressable onPress={() => setEditing((e) => !e)} style={s.toolsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }} hitSlop={6}>
+      <Pressable
+        onPress={() => {
+          if (editing && text.trim()) add();
+          setEditing((e) => !e);
+        }}
+        style={s.toolsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }} hitSlop={6}>
         <Text style={s.toolsLine} numberOfLines={editing ? undefined : 1}>
           <Text style={s.toolsLabel}>Meine Küchenhelfer: </Text>
           {items.length ? items.join(', ') : 'nur Messer und Brett'}
@@ -996,7 +1058,12 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
   const isDefault = items.length === BASICS.length && items.every((x, i) => x === BASICS[i]);
   return (
     <View style={s.basics}>
-      <Pressable onPress={() => setEditing((e) => !e)} style={s.basicsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }}>
+      <Pressable
+        onPress={() => {
+          if (editing && text.trim()) add();
+          setEditing((e) => !e);
+        }}
+        style={s.basicsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }}>
         <View style={{ flex: 1 }}>
           <Text style={s.basicsTitle}>MEIN VORRATSSCHRÄNKCHEN</Text>
           {!editing && (
@@ -1005,11 +1072,11 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
             </Text>
           )}
         </View>
-        <Text style={s.link}>{editing ? 'Fertig' : 'Bearbeiten'}</Text>
+        <Text style={s.link}>{editing ? 'fertig' : 'ändern'}</Text>
       </Pressable>
       {editing && (
         <>
-          <Text style={[s.note, { textAlign: 'left' }]}>Was du sowieso immer da hast, z. B. Nudeln, Reis oder Gewürze. Antippen entfernt.</Text>
+          <Text style={[s.note, { textAlign: 'left' }]}>Was du sowieso immer da hast, z. B. Nudeln, Reis oder Gewürze. Mit × nimmst du etwas wieder heraus.</Text>
           <View style={[s.chips, { justifyContent: 'flex-start' }]}>
             {items.map((x, i) => (
               <Hov key={x + i} style={s.chipLine} onPress={() => onChange(items.filter((_, j) => j !== i))} accessibilityLabel={`${x} entfernen`} hoverStyle={{ backgroundColor: C.pink, borderColor: C.pink }}>
@@ -1031,13 +1098,13 @@ function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) 
               returnKeyType="done"
               submitBehavior="submit"
             />
-            <Hov style={s.addBtn} onPress={add} accessibilityLabel="Zur Grundausstattung hinzufügen" hoverStyle={{ opacity: 0.82 }}>
+            <Hov style={s.addBtn} onPress={add} accessibilityLabel="Ins Vorratsschränkchen legen" hoverStyle={{ opacity: 0.82 }}>
               <Text style={s.addBtnText}>+</Text>
             </Hov>
           </View>
           {!isDefault && (
             <Pressable onPress={() => onChange(BASICS)} style={s.linkBtn} hitSlop={8}>
-              <Text style={[s.link, { color: C.mut }]}>Auf Standard zurücksetzen</Text>
+              <Text style={[s.link, { color: C.mut }]}>Zurück zu Salz, Pfeffer & Co.</Text>
             </Pressable>
           )}
         </>
@@ -1075,7 +1142,7 @@ function DishTile({ r, n, w: tileW, artH = 999, limit, onPress }: { r: Suggestio
         >
           <DishArt kind={r.dish} width={Math.round(ah / 0.75)} height={ah} />
         </Animated.View>
-        <Text style={s.part}>Rezept Nr. {n}</Text>
+        <Text style={s.part}>Rezept {String(n).padStart(2, '0')}</Text>
         <Text style={s.tileName} numberOfLines={4} ellipsizeMode="tail">
           {r.name.toUpperCase()}
         </Text>
@@ -1086,8 +1153,8 @@ function DishTile({ r, n, w: tileW, artH = 999, limit, onPress }: { r: Suggestio
           · {r.cuisine}
         </Text>
         {r.missing.length > 0 && (
-          <Text style={[s.tileMeta, { color: C.red }]} numberOfLines={1}>
-            fehlt: {r.missing.join(', ')}
+          <Text style={[s.tileMeta, { fontFamily: F.italic }]} numberOfLines={1}>
+            <Text style={{ color: C.red }}>fehlt:</Text> {r.missing.join(', ')}
           </Text>
         )}
         <View style={{ flex: 1 }} />
@@ -1098,7 +1165,12 @@ function DishTile({ r, n, w: tileW, artH = 999, limit, onPress }: { r: Suggestio
 }
 
 /** Aufgeschlagene Rezeptseite: wie eine Doppelseite im Kochbuch. */
-function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: number; persons: number; onClose: () => void }) {
+function RecipeDetail({ r: rIn, n: nIn, persons, onClose }: { r: Suggestion | null; n: number; persons: number; onClose: () => void }) {
+  // beim Schließen gleitet das zuletzt gezeigte Rezept hinaus statt einer leeren Fläche
+  const last = useRef({ r: rIn, n: nIn });
+  if (rIn) last.current = { r: rIn, n: nIn };
+  const r = rIn ?? last.current.r;
+  const n = rIn ? nIn : last.current.n;
   const lay = useLayout();
   const wide = lay.wide;
   const artW = wide ? 300 : Math.min(lay.inner, 340);
@@ -1107,17 +1179,17 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
   const cookRef = useRef(false);
   cookRef.current = cook;
   useEffect(() => {
-    if (!r) setCook(false);
-  }, [r]);
+    if (!rIn) setCook(false);
+  }, [rIn]);
   const ingredients = r
     ? [
-        ...r.used.map((x) => ({ x, tag: 'vorhanden', tone: 'ink' as const })),
+        ...r.used.map((x) => ({ x, tag: 'im Körbchen', tone: 'ink' as const })),
         ...r.missing.map((x) => ({ x, tag: 'fehlt', tone: 'red' as const })),
-        ...r.basics.map((x) => ({ x, tag: 'Vorratsschränkchen', tone: 'mut' as const })),
+        ...r.basics.map((x) => ({ x, tag: 'im Vorrat', tone: 'mut' as const })),
       ]
     : [];
   return (
-    <Modal visible={!!r} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (cookRef.current ? setCook(false) : onClose())}>
+    <Modal visible={!!rIn} animationType={reduceMotion() ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => (cookRef.current ? setCook(false) : onClose())}>
       {r && (
         <View style={{ flex: 1, backgroundColor: C.bg }}>
           <ScrollView key={r.name + n} contentContainerStyle={[s.page, { paddingTop: 0, paddingBottom: 56, paddingHorizontal: lay.pad }]}>
@@ -1134,17 +1206,17 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
                   </Hov>
                 )}
               </View>
-              <PopIn style={{ alignItems: 'center' }}>
+              <View style={{ alignItems: 'center' }}>
                 <DishArt kind={r.dish} width={artW} height={Math.round(artW * 0.75)} />
-              </PopIn>
+              </View>
             </View>
 
-            <FadeIn delay={120}>
+            <FadeIn delay={0} dy={8}>
               <Text style={s.dCuisine}>{r.cuisine}</Text>
               <Text style={s.dTitle}>{r.name.toUpperCase()}</Text>
             </FadeIn>
 
-            <FadeIn delay={200} style={s.dStats}>
+            <FadeIn delay={40} dy={8} style={s.dStats}>
               <Stat value={String(r.timeMinutes)} label="Minuten" />
               <View style={s.dStatLine} />
               <Stat value={String(persons)} label={persons === 1 ? 'Person' : 'Personen'} />
@@ -1152,15 +1224,17 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
               <Stat value={String(r.steps.length)} label="Schritte" />
             </FadeIn>
 
-            <FadeIn delay={240} style={{ alignItems: 'center', marginTop: 22 }}>
-              <Hov onPress={() => setCook(true)} style={s.nextBtn} hoverStyle={s.btnHover} accessibilityRole="button">
-                <View style={BTN.frame} pointerEvents="none" />
-                <Text style={s.primaryText}>Jetzt kochen →</Text>
-              </Hov>
-              <Text style={[s.note, { marginTop: 8 }]}>{wide ? 'Schritt für Schritt, ganz groß zum Mitlesen.' : 'Schritt für Schritt, ganz groß zum Weiterwischen.'}</Text>
+            <FadeIn delay={80} dy={8} style={{ alignItems: 'center', marginTop: 22 }}>
+              {wide && (
+                <Hov onPress={() => setCook(true)} style={s.nextBtn} hoverStyle={s.btnHover} pressStyle={BTN.pressed} accessibilityRole="button">
+                  <View style={BTN.frame} pointerEvents="none" />
+                  <Text style={s.primaryText}>Jetzt kochen →</Text>
+                </Hov>
+              )}
+              <Text style={[s.note, { marginTop: wide ? 8 : 0 }]}>Jeder Schritt ganz groß, zum Mitlesen am Herd.</Text>
             </FadeIn>
             {!!r.why && (
-              <FadeIn delay={280} style={s.dQuote}>
+              <FadeIn delay={120} dy={8} style={s.dQuote}>
                 <Text style={s.dQuoteMark}>“</Text>
                 <Text style={s.dQuoteText}>{r.why}</Text>
               </FadeIn>
@@ -1184,7 +1258,7 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
 
             <Section n="Kapitel II" title="So geht’s" />
             {r.steps.map((st, i) => (
-              <FadeIn key={i} delay={150 + i * 90} style={[s.dStep, i === r.steps.length - 1 && { borderBottomWidth: 0 }]}>
+              <FadeIn key={i} delay={Math.min(150 + i * 90, 450)} style={[s.dStep, i === r.steps.length - 1 && { borderBottomWidth: 0 }]}>
                 <Text style={s.dStepNo}>{i + 1}</Text>
                 <Text style={s.dStepText}>{st}</Text>
               </FadeIn>
@@ -1193,16 +1267,28 @@ function RecipeDetail({ r, n, persons, onClose }: { r: Suggestion | null; n: num
             <View style={s.dEnd}>
               <PlateIllustration />
               <Text style={s.dEndText}>Guten Appetit!</Text>
-              <Hov onPress={onClose} style={[s.nextBtn, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={s.btnHover}>
-                <View style={BTN.frame} pointerEvents="none" />
-                <Text style={s.primaryText}>{wide ? '← Zurück zu den Rezepten' : 'Zurück zu den Rezepten'}</Text>
+              <Hov onPress={onClose} style={[BTN.ghost, { marginTop: 18 }]} accessibilityRole="button" hoverStyle={{ backgroundColor: C.blush }}>
+                <Text style={BTN.ghostText}>← Zurück zu den Rezepten</Text>
               </Hov>
             </View>
             </View>
             </View>
           </ScrollView>
+          {!wide && (
+            <View style={[s.footer, { paddingHorizontal: lay.pad }]}>
+              <View style={[s.footerInner, CENTER]}>
+                <Hov onPress={onClose} style={s.linkBtn} accessibilityRole="button" accessibilityLabel="Zurück zu den Rezepten">
+                  <Text style={s.link}>← Rezepte</Text>
+                </Hov>
+                <Hov onPress={() => setCook(true)} style={s.nextBtn} hoverStyle={s.btnHover} pressStyle={BTN.pressed} accessibilityRole="button">
+                  <View style={BTN.frame} pointerEvents="none" />
+                  <Text style={s.primaryText}>Jetzt kochen →</Text>
+                </Hov>
+              </View>
+            </View>
+          )}
           {wide && (
-            <Hov onPress={onClose} hitSlop={10} style={[s.dClose, { top: 20, right: Math.max(16, (lay.width - MAXW) / 2 - 4) }]} accessibilityLabel="Rezept schließen" hoverStyle={s.roundHover}>
+            <Hov onPress={onClose} hitSlop={10} style={[s.dClose, { top: 20, right: Math.max(16, (lay.width - MAXW) / 2 - 64) }]} accessibilityLabel="Rezept schließen" hoverStyle={s.roundHover}>
               <Text style={s.dCloseX}>×</Text>
             </Hov>
           )}
@@ -1230,7 +1316,7 @@ function Settings(props: { visible: boolean; apiKey: string; onClose: () => void
     setError('');
   }, [props.apiKey, props.visible]);
   return (
-    <Modal visible={props.visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
+    <Modal visible={props.visible} animationType={reduceMotion() ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={props.onClose}>
       <View style={s.modal}>
         <Text style={[s.section, s.sectionBig]}>EINSTELLUNGEN</Text>
         <Text style={s.label}>Schlüssel für KI-Rezepte (freiwillig)</Text>
@@ -1338,7 +1424,7 @@ const s = StyleSheet.create({
   cardTitle: { fontFamily: F.display, fontSize: 38, lineHeight: 42, color: C.ink, marginTop: 14, paddingTop: 4, alignSelf: 'stretch', textAlign: 'center' },
   footerInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, minHeight: 72 },
   cols: { flexDirection: 'row', alignItems: 'flex-start', gap: 64, marginTop: 12 },
-  colLeft: { flex: 1, maxWidth: 520 },
+  colLeft: { flex: 1, maxWidth: 580 },
   colRight: { flex: 1, paddingTop: 18 },
   h1Wide: { fontSize: 104, lineHeight: 96 },
   listWide: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 18 },
@@ -1372,7 +1458,7 @@ const s = StyleSheet.create({
   logoScript: { fontFamily: F.script, fontSize: 56, lineHeight: 60, color: C.red, transform: [{ rotate: '-6deg' }], marginBottom: -14, marginLeft: -14, marginTop: 4, zIndex: 1 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logoRule: { width: 16, height: 1, backgroundColor: C.ink },
-  logoCaps: { fontFamily: F.display, fontSize: 19, lineHeight: 22, letterSpacing: 5, color: C.ink, paddingTop: 2, marginRight: -5 },
+  logoCaps: { fontFamily: F.display, fontSize: 19, lineHeight: 22, letterSpacing: 5, color: C.ink, paddingTop: 2, marginRight: -5, zIndex: 2, textShadowColor: C.bg, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   tocLabel: { fontFamily: F.italic, fontSize: 14, color: C.mut },
   tocDivider: {
     width: HAIRLINE,
@@ -1430,7 +1516,7 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingTop: 16,
   },
-  part: { fontFamily: F.body, fontSize: 13, color: C.ink, textAlign: 'center' },
+  part: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2.5, textTransform: 'uppercase', color: C.mut, textAlign: 'center' },
   section: {
     fontFamily: F.display,
     fontSize: 34,
@@ -1469,6 +1555,7 @@ const s = StyleSheet.create({
     alignSelf: 'center',
   },
   addBtnText: { color: C.paper, fontSize: 26, marginTop: -2 },
+  addBtnOff: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line, shadowOpacity: 0 },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1485,7 +1572,7 @@ const s = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 11,
     gap: 6,
-    minHeight: 40,
+    minHeight: 44,
     backgroundColor: C.pink,
   },
   chipFlash: { backgroundColor: C.red },
@@ -1562,17 +1649,17 @@ const s = StyleSheet.create({
     paddingTop: 4,
   },
   tools: { marginTop: 2, paddingBottom: 4 },
-  toolsHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10, minHeight: 32 },
+  toolsHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   toolsLine: { flex: 1, fontFamily: F.italic, fontSize: 14, color: C.mut },
   toolsLabel: { fontFamily: F.italic, color: C.ink },
   toolsLink: { fontFamily: F.italic, fontSize: 14, color: C.red, textDecorationLine: 'underline' },
   toolChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  toolChip: { borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, paddingVertical: 4, paddingHorizontal: 10, minHeight: 30, justifyContent: 'center' },
+  toolChip: { borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, paddingVertical: 4, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center' },
   toolChipOn: { backgroundColor: C.paper, borderColor: C.red },
   toolChipText: { fontFamily: F.body, fontSize: 13, color: C.mut },
   toolChipTextOn: { color: C.red },
   toolsAdd: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  toolsInput: { flex: 1, fontFamily: F.italic, fontSize: 14, color: C.ink, borderBottomWidth: HAIRLINE, borderColor: C.line, height: 34, paddingHorizontal: 2, backgroundColor: 'transparent' },
+  toolsInput: { flex: 1, fontFamily: F.italic, fontSize: 14, color: C.ink, borderBottomWidth: HAIRLINE, borderColor: C.line, height: 44, paddingHorizontal: 2, backgroundColor: 'transparent' },
   basicsHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1612,7 +1699,7 @@ const s = StyleSheet.create({
   },
   roundHover: { backgroundColor: C.pink },
   btnHover: BTN.hover,
-  tileOpen: { fontFamily: F.semibold, fontSize: 13, color: C.red, marginTop: 8 },
+  tileOpen: { fontFamily: F.semibold, fontSize: 13, color: C.ink, marginTop: 8 },
   waveWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 12 },
   loadingLine: { fontFamily: F.display, fontSize: 26, lineHeight: 30, color: C.ink, textAlign: 'center', paddingHorizontal: 12 },
   tile: {
@@ -1644,7 +1731,7 @@ const s = StyleSheet.create({
   dHeroWide: { marginHorizontal: 0, borderRadius: 4, paddingHorizontal: 20 },
   dHeroBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14 },
   dKicker: { fontFamily: F.semibold, fontSize: 11, lineHeight: 15, letterSpacing: 2.5, color: C.ink },
-  dClose: { position: 'absolute', top: 12, right: 16, width: 44, height: 44, borderRadius: 999, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  dClose: { position: 'absolute', top: 12, right: 16, width: 44, height: 44, borderRadius: 999, backgroundColor: C.bg, borderWidth: 1, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
   dCloseX: { fontSize: 26, color: C.red, marginTop: -3 },
   dBigNo: { fontFamily: F.display, fontSize: 64, lineHeight: 64, color: C.red, paddingTop: 6 },
   dCuisine: { fontFamily: F.italic, fontSize: 16, color: C.mut, textAlign: 'center', marginTop: 22 },
