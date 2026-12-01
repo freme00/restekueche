@@ -249,7 +249,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
   const heartS = heart.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1, 1.05] });
   const full = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };
   // talking: sie schaut vom Kochbuch hoch (Startseite, nach Antippen)
-  const headTf = { transformOrigin: px(108, 60), transform: [{ translateY: Animated.add(look.interpolate({ inputRange: [0, 1], outputRange: [0, -0.8 * k] }), sip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.6 * k, 3 * k] })) }, { rotate: headRot }] };
+  const headTf = { transformOrigin: px(108, 60), transform: [{ translateY: Animated.add(look.interpolate({ inputRange: [0, 1], outputRange: [0, -0.8 * k] }), sip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.6 * k, 3 * k] })) }, { rotate: headRot }, { scale: 0.93 }] };
 
   return (
     <View style={{ width: w, height: h }} accessibilityLabel="Zeichnung: Eine Köchin mit dunklem Haarknoten, weißer Bluse und grünem Pullunder schnippelt Möhren, im Bräter dampft es">
@@ -374,26 +374,29 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
 
       {/* Körper: weiße Bluse mit Kragen, dunkelgrüner Strickpullunder, feine Goldkette */}
       <Layer w={w} h={h} vb={vb}>
-        <Path d="M105.2 54 L110.8 54 L110.8 66 L105.2 66 Z" fill={SKIN} />
         {/* schmale Figur: Schultern fallen weich ab, Taille leicht eingezogen */}
-        <Path d="M95 80 Q94.6 67.6 103 65.2 L113 65.2 Q121.4 67.6 121 80 L120 96 Q119.6 104 120.6 112 L95.4 112 Q96.4 104 96 96 Z" fill={SHIRT} />
-        <Path d="M98.4 68 Q101 66.2 103.8 66.2 L108 82 L112.2 66.2 Q115 66.2 117.6 68 Q119.4 70.6 119.2 77 L118.6 96 Q118.2 104 119.2 112 L96.8 112 Q97.8 104 97.4 96 L96.8 77 Q96.6 70.6 98.4 68 Z" fill={VEST} />
-        <Path d="M103.8 66.2 L108 82 L112.2 66.2" stroke={VEST_RIB} strokeWidth={1.3} fill="none" strokeLinejoin="round" />
-        <Path d="M97.6 106 L118.4 106" stroke={VEST_RIB} strokeWidth={1.8} />
+        <Path d="M94.4 80 Q93.8 68 102.6 64.8 L113.4 64.8 Q122.2 68 121.6 80 L120.2 96 Q119.6 104 120.6 112 L95.4 112 Q96.4 104 95.8 96 Z" fill={SHIRT} />
+        {/* Hals: oben schmal, läuft weich in die Schultern aus; offener Kragen zeigt etwas Dekolleté */}
+        <Path d="M104.6 52 L111.4 52 L111.4 59.6 Q111.6 62.8 114 64.5 L111.2 65.2 L108 72.4 L104.8 65.2 L102 64.5 Q104.4 62.8 104.6 59.6 Z" fill={SKIN} />
+        <Path d="M104.6 56.4 Q108 60.6 111.4 56.4 L111.4 54 L104.6 54 Z" fill={SKIN_SHADE} opacity={0.32} />
+        {/* Pullunder: Träger über der Schulter, Armausschnitt, liegt an den Seiten an */}
+        <Path d="M99 67 Q101.4 65.8 103.6 65.6 L108 82 L112.4 65.6 Q114.6 65.8 117 67 Q118.8 71.6 117.6 76.6 Q119.4 79 121.5 80.8 L120.2 96 Q119.6 104 120.6 112 L95.4 112 Q96.4 104 95.8 96 L94.5 80.8 Q96.6 79 98.4 76.6 Q97.2 71.6 99 67 Z" fill={VEST} />
+        <Path d="M103.6 65.6 L108 82 L112.4 65.6" stroke={VEST_RIB} strokeWidth={1.3} fill="none" strokeLinejoin="round" />
+        <Path d="M96.2 106 L119.8 106" stroke={VEST_RIB} strokeWidth={1.8} />
         {[100.6, 103.4, 112.6, 115.4].map((x) => (
           <Path key={'v' + x} d={`M${x} 88 L${x} 104`} stroke={VEST_RIB} strokeWidth={0.5} opacity={0.6} />
         ))}
-        <Path d="M108 74 L108 82" stroke="#E2DDD2" strokeWidth={0.5} />
+        <Path d="M108 73.4 L108 82" stroke="#E2DDD2" strokeWidth={0.5} />
         {/* Blusenkragen */}
-        <Path d="M104.2 64.6 L101.6 69.6 L107 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.5} strokeLinejoin="round" />
-        <Path d="M111.8 64.6 L114.4 69.6 L109 68 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.5} strokeLinejoin="round" />
+        <Path d="M103 62.8 L100.6 68.4 L106.9 70.6 L104.9 64.4 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.5} strokeLinejoin="round" />
+        <Path d="M113 62.8 L115.4 68.4 L109.1 70.6 L111.1 64.4 Z" fill={SHIRT} stroke="#D8D2C4" strokeWidth={0.5} strokeLinejoin="round" />
         {/* zarte Goldkette */}
-        <Path d="M105 65.4 Q108 74.4 111 65.4" stroke={GOLD} strokeWidth={0.45} fill="none" />
-        <Circle cx="108" cy="72" r="0.7" fill={GOLD} />
+        <Path d="M105.2 63.6 Q108 72.6 110.8 63.6" stroke={GOLD} strokeWidth={0.45} fill="none" />
+        <Circle cx="108" cy="68.3" r="0.7" fill={GOLD} />
         {/* linker Arm: weißer Blusenärmel mit Manschette, Silberarmband */}
         {!mini && (
           <>
-<Arm shoulder={[97.6, 72.4]} elbow={[99.4, 89.6]} wrist={[116.6, 97]} />
+<Arm shoulder={SHOULDER_L} elbow={[97.8, 89.8]} wrist={[113.8, 96.6]} />
           </>
         )}
       </Layer>
@@ -450,7 +453,7 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       {!mini && (
         <Layer w={w} h={h} vb={vb}>
           {/* Hand liegt locker gewölbt auf der Möhre */}
-          <Hand x={116.4} y={97} angle={12} />
+          <Hand x={113.8} y={96.6} angle={14} />
         </Layer>
       )}
 
@@ -560,10 +563,10 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
             </Layer>
           </Animated.View>
           {/* rechter Arm: Ellbogen angewinkelt, Hand liegt locker auf der Buchseite */}
-          <Animated.View style={[full, { transformOrigin: px(118.4, 72.4), transform: [{ rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ['-1deg', '1deg'] }) }] }]} pointerEvents="none">
+          <Animated.View style={[full, { transformOrigin: px(119.4, 73), transform: [{ rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ['-1deg', '1deg'] }) }] }]} pointerEvents="none">
             <Layer w={w} h={h} vb={vb}>
-<Arm shoulder={[118.4, 72.4]} elbow={[123, 88]} wrist={[133, 95]} />
-              <Hand x={133.2} y={95.2} angle={22} flat />
+<Arm shoulder={SHOULDER_R} elbow={[123.6, 88.2]} wrist={[132.2, 94.6]} />
+              <Hand x={132.2} y={94.6} angle={24} flat />
             </Layer>
           </Animated.View>
           {/* Herzchen in einer Gedankenwolke: blendet neben dem Kopf ein und schwebt gleich danach langsam verblassend nach oben */}
@@ -593,13 +596,13 @@ export function KitchenScene({ width = 300, mini = false, talking = false }: { w
       {!mini && (
       <>
       {/* rechter Arm mit Messer: schneidet ruhig */}
-      <Animated.View style={[full, { transformOrigin: px(118.4, 72.4), transform: [{ rotate: armRot }] }]} pointerEvents="none">
+      <Animated.View style={[full, { transformOrigin: px(119.4, 73), transform: [{ rotate: armRot }] }]} pointerEvents="none">
         <Layer w={w} h={h} vb={vb}>
-<Arm shoulder={[118.4, 72.4]} elbow={[122.6, 88]} wrist={[126.4, 95.4]} />
+<Arm shoulder={SHOULDER_R} elbow={[123.2, 88.2]} wrist={[126.2, 95]} />
           <Path d="M127 96 L136 96" {...line} strokeWidth={3.6} stroke={WOOD_DARK} />
           <Path d="M135 93.5 L153 93.5 Q154 103 147 103 L135 103 Z" {...line} fill="#F4F4F2" strokeWidth={1.3} />
           <Path d="M139 96 L150 96" stroke="#C8C8C4" strokeWidth={0.8} />
-          <Hand x={126.4} y={95.6} angle={0} fist />
+          <Hand x={125.6} y={95.4} angle={0} fist />
         </Layer>
       </Animated.View>
       </>
@@ -639,7 +642,8 @@ function Book() {
   );
 }
 
-const SHOULDER_L = [97.6, 72.4];
+const SHOULDER_L = [96.6, 73];
+const SHOULDER_R = [119.4, 73];
 // Trinkbewegung in vier Stationen (gleichmäßig über t von 0 bis 1 verteilt), dazwischen weich als Kurve:
 // Tassenmitte x/y, Kippwinkel der Tasse, Winkel der Hand, Ellbogen x/y.
 // Vorbild ist die echte Bewegung von vorn gesehen: Der Ellbogen bleibt erst seitlich am Körper, der Unterarm
@@ -673,8 +677,8 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
   const gx = cx - 9 * Math.cos(r) + 1.5 * Math.sin(r);
   const gy = cy - 9 * Math.sin(r) - 1.5 * Math.cos(r);
   const ha = (handDeg * Math.PI) / 180;
-  const hx = gx - 2 * Math.cos(ha);
-  const hy = gy - 2 * Math.sin(ha);
+  const hx = gx - 2.6 * Math.cos(ha);
+  const hy = gy - 2.6 * Math.sin(ha);
   return (
     <Layer w={w} h={h} vb={vb}>
       {/* Arm liegt hinter der Tasse, die Hand davor */}
@@ -692,50 +696,67 @@ function DrinkArm({ sip, w, h, vb }: { sip: Animated.Value; w: number; h: number
   );
 }
 
-/** Schlanker Arm als Blusenärmel: Oberarm etwas breiter, Unterarm schmaler, kleine Manschette am Handgelenk. */
+/** Gerades Stück mit unterschiedlicher Breite an beiden Enden (für sich verjüngende Ärmel). */
+const taper = (ax: number, ay: number, bx: number, by: number, wa: number, wb: number) => {
+  const l = Math.hypot(bx - ax, by - ay) || 1;
+  const nx = -(by - ay) / l, ny = (bx - ax) / l;
+  return `M${ax + (nx * wa) / 2} ${ay + (ny * wa) / 2} L${bx + (nx * wb) / 2} ${by + (ny * wb) / 2} L${bx - (nx * wb) / 2} ${by - (ny * wb) / 2} L${ax - (nx * wa) / 2} ${ay - (ny * wa) / 2} Z`;
+};
+
+/**
+ * Arm als Blusenärmel: runde Schulter, Oberarm kräftiger, Unterarm verjüngt sich zum Handgelenk,
+ * weicher Ellbogen, Manschette. Der Träger des Pullunders liegt oben über dem Ärmelansatz.
+ */
 function Arm({ shoulder, elbow, wrist }: { shoulder: number[]; elbow: number[]; wrist: number[] }) {
   const [sx, sy] = shoulder;
   const [ex, ey] = elbow;
   const [wx, wy] = wrist;
-  const dx = wx - ex;
-  const dy = wy - ey;
-  const l = Math.hypot(dx, dy) || 1;
-  const nx = -dy / l;
-  const ny = dx / l;
-  const cx = wx - (dx / l) * 1.6;
-  const cy = wy - (dy / l) * 1.6;
+  const l = Math.hypot(wx - ex, wy - ey) || 1;
+  const ux = (wx - ex) / l, uy = (wy - ey) / l;
+  const cuff = Math.min(2, l * 0.5);
+  const cx = wx - ux * cuff, cy = wy - uy * cuff; // Beginn der Manschette
+  const left = sx < 108;
   return (
     <>
-      <Path d={`M${sx} ${sy} Q${(sx + ex) / 2 - 1} ${(sy + ey) / 2} ${ex} ${ey}`} stroke={SHIRT} strokeWidth={5.6} fill="none" strokeLinecap="round" />
-      <Path d={`M${ex} ${ey} L${cx} ${cy}`} stroke={SHIRT} strokeWidth={4.8} fill="none" strokeLinecap="round" />
-      <Path d={`M${cx - nx * 2.4} ${cy - ny * 2.4} L${cx + nx * 2.4} ${cy + ny * 2.4}`} stroke="#DCD6C8" strokeWidth={1} />
+      <Circle cx={sx} cy={sy} r={3.1} fill={SHIRT} />
+      <Path d={taper(sx, sy, ex, ey, 6.2, 4.9)} fill={SHIRT} />
+      <Circle cx={ex} cy={ey} r={2.45} fill={SHIRT} />
+      <Path d={taper(ex, ey, cx, cy, 4.9, 3.7)} fill={SHIRT} />
+      {/* Manschette, etwas weiter als das Handgelenk */}
+      <Path d={taper(cx, cy, wx + ux * 0.3, wy + uy * 0.3, 4.3, 4.3)} fill={SHIRT} />
+      <Path d={`M${cx + uy * 2.15} ${cy - ux * 2.15} L${cx - uy * 2.15} ${cy + ux * 2.15}`} stroke="#D5CFC0" strokeWidth={0.6} />
+      {/* Träger des Pullunders über dem Ärmelansatz */}
+      <Path d={left ? 'M99 67 Q97.2 71.6 98.4 76.6 L101.4 76.6 L101.4 67 Z' : 'M117 67 Q118.8 71.6 117.6 76.6 L114.6 76.6 L114.6 67 Z'} fill={VEST} />
     </>
   );
 }
 
 /**
- * Vereinfachte Hand im flachen Illustrationsstil: eine weiche Handfläche ohne einzelne Finger,
- * dazu ein kleiner Daumen. flat = liegt flach auf, fist = umschließt einen Griff.
+ * Hand im flachen Illustrationsstil, aber mit erkennbarer Form: Handrücken, aneinanderliegende Finger
+ * mit feinen Trennlinien und ein abgesetzter Daumen. flat = liegt locker auf, fist = umschließt einen Griff,
+ * sonst greift sie etwas (Finger nach unten gekrümmt).
  */
 function Hand({ x, y, angle, flat, fist }: { x: number; y: number; angle: number; flat?: boolean; fist?: boolean }) {
+  const body = fist
+    ? 'M-0.3 -1.6 C0.9 -2.2 2.5 -2.4 3.5 -1.9 Q4.5 -1.3 4.5 0.1 Q4.5 1.7 3.2 2.2 Q1.4 2.6 -0.3 1.6 Z'
+    : flat
+      ? 'M-0.3 -1.45 C0.9 -1.85 2.3 -1.9 3.3 -1.65 L5.5 -1 Q6.4 -0.6 6.25 0.2 Q6 0.95 5.1 1.05 L3.3 1.5 C2.1 1.85 0.9 1.75 -0.3 1.45 Z'
+      : 'M-0.3 -1.5 C1 -2 2.6 -2.05 3.7 -1.6 Q5.1 -0.9 5.1 0.5 Q5 1.9 4 2.3 Q3.1 2.5 2.9 1.7 Q1.6 1.85 -0.3 1.5 Z';
+  const thumb = fist
+    ? 'M0.9 -1.7 Q2.2 -3 3.9 -2.5 Q4.5 -2.2 4.1 -1.7 Q3 -1.9 2.2 -1.3 Z'
+    : flat
+      ? 'M0.9 1.5 Q2 2.9 3.5 2.75 Q4.2 2.6 3.9 2.05 Q3 2.1 2.5 1.45 Z'
+      : 'M0.8 -1.5 Q1.8 -2.95 3.4 -2.85 Q4.1 -2.7 3.8 -2.15 Q2.9 -2.15 2.4 -1.5 Z';
+  const lines = fist
+    ? 'M3 -0.9 Q3.6 -0.2 3.3 0.5 M2.8 0.7 Q3.3 1.2 2.9 1.8'
+    : flat
+      ? 'M3.6 -0.75 L5.9 -0.25 M3.6 0.1 L6 0.35'
+      : 'M3.9 -0.6 Q4.5 0.2 4.3 1.3 M3.2 -0.3 Q3.7 0.4 3.5 1.4';
   return (
-    <G transform={`translate(${x} ${y}) rotate(${angle})`}>
-      {fist ? (
-        <>
-          <Path d="M-0.6 -2.3 Q2.6 -2.7 3.4 -0.4 Q3.8 2 1.6 2.5 Q-0.8 2.6 -0.8 0.2 Z" fill={SKIN} />
-          <Path d="M0.6 -2.5 Q2.8 -3.4 4.6 -2.2" stroke={SKIN} strokeWidth={1.2} strokeLinecap="round" fill="none" />
-          <Path d="M2.6 -1.4 Q3.2 0 2.6 1.6" stroke={SKIN_SHADE} strokeWidth={0.35} fill="none" opacity={0.7} />
-        </>
-      ) : (
-        <>
-          <Path
-            d={flat ? 'M-0.4 -1.7 Q3 -2.4 5.6 -1.2 Q6.8 -0.4 5.8 0.6 Q3.2 1.6 -0.4 1.6 Z' : 'M-0.4 -1.8 Q2.8 -2.6 4.8 -1.2 Q6 0 5.2 1.8 Q4.6 2.8 3.6 2 Q2.2 1.6 -0.4 1.7 Z'}
-            fill={SKIN}
-          />
-          <Path d={flat ? 'M1 1.2 Q2.4 2.8 3.8 2.6' : 'M0.8 -1.4 Q2.2 -3 3.8 -2.6'} stroke={SKIN} strokeWidth={1.2} strokeLinecap="round" fill="none" />
-          <Path d={flat ? 'M3.4 -0.6 L5.4 -0.4' : 'M3.6 -0.4 Q4.4 0.4 4.2 1.4'} stroke={SKIN_SHADE} strokeWidth={0.35} fill="none" opacity={0.7} />
-        </>
-      )}
+    <G transform={`translate(${x} ${y}) rotate(${angle}) scale(1.4)`}>
+      <Path d={body} fill={SKIN} />
+      <Path d={thumb} fill={SKIN} stroke={SKIN_SHADE} strokeWidth={0.22} strokeOpacity={0.55} strokeLinejoin="round" />
+      <Path d={lines} stroke={SKIN_SHADE} strokeWidth={0.28} fill="none" opacity={0.65} strokeLinecap="round" />
     </G>
   );
 }
