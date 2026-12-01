@@ -31,7 +31,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { PlateIllustration } from './src/Illustration';
 import { EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
-import { BASICS, CUISINES, CuisineKey, distinctDishes, matchLocal, normalize, Suggestion } from './src/recipes';
+import { BASICS, CUISINES, CuisineKey, DEFAULT_TOOLS, distinctDishes, matchLocal, normalize, Suggestion, TOOLS } from './src/recipes';
 import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
 import { BTN, C, F, HAIRLINE } from './src/theme';
 
@@ -102,6 +102,7 @@ function Main() {
   const [maxMinutes, setMaxMinutes] = useState(-1); // -1 = noch nichts gewählt
   const [persons, setPersons] = useState(2);
   const [basics, setBasics] = useState<string[]>(BASICS);
+  const [tools, setTools] = useState<string[]>(DEFAULT_TOOLS);
   const [open, setOpen] = useState<number | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -136,6 +137,7 @@ function Main() {
           } else if (st.step < 3) setStep(st.step as Step);
         }
         setBasics(st.basics ?? (st.basicsAvailable === false ? [] : BASICS));
+        if (st.tools) setTools(st.tools);
       }
       setApiKey(k);
       setLoaded(true);
@@ -143,8 +145,8 @@ function Main() {
   }, []);
 
   useEffect(() => {
-    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics, persons, step: busy ? 2 : step, results: results ?? undefined, note });
-  }, [loaded, pantry, cuisine, maxMinutes, basics, persons, step, results, note, busy]);
+    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics, tools, persons, step: busy ? 2 : step, results: results ?? undefined, note });
+  }, [loaded, pantry, cuisine, maxMinutes, basics, tools, persons, step, results, note, busy]);
 
   // Seitenwechsel: vorwärts gleitet die neue Seite von rechts herein, zurück von links.
   const slide = useRef(new Animated.Value(0)).current;
@@ -237,7 +239,7 @@ function Main() {
   const req = useRef(0);
 
   /** Rezepte aus dem eingebauten Rezeptbuch; bei zu wenig Treffern auch etwas längere zeigen. */
-  function fromBook(opts: { cuisine: CuisineKey; maxMinutes: number; basics: string[]; persons: number }) {
+  function fromBook(opts: { cuisine: CuisineKey; maxMinutes: number; basics: string[]; tools: string[]; persons: number }) {
     const list = matchLocal(pantry, opts);
     if (list.length >= 2 || !opts.maxMinutes) return { list, longer: false };
     const more = matchLocal(pantry, { ...opts, maxMinutes: 0 }).filter((r) => !list.some((x) => x.name === r.name));
@@ -248,7 +250,7 @@ function Main() {
     setMaxMinutes(minutes);
     go(3);
     setWish(wanted);
-    const opts = { cuisine, maxMinutes: minutes, basics, persons };
+    const opts = { cuisine, maxMinutes: minutes, basics, tools, persons };
     setOpen(null);
     const id = ++req.current;
     const book = (why: string) => {
@@ -464,6 +466,7 @@ function Main() {
                 </View>
 
                 <Basics items={basics} onChange={setBasics} />
+                <Tools items={tools} onChange={setTools} />
                 </View>
               </View>
             )}
@@ -914,6 +917,69 @@ function WaveLine({ text }: { text: string }) {
 }
 
 /** Grundausstattung: was immer im Haus ist. Eingeklappt nur eine Zeile, aufgeklappt bearbeitbar. */
+/**
+ * Küchenhelfer: bewusst leiser als das Vorratsschränkchen, nur eine kleine kursive Zeile.
+ * Aufgeklappt gibt es Kärtchen zum An- und Abwählen und ein kleines Feld für Eigenes.
+ */
+function Tools({ items, onChange }: { items: string[]; onChange: (x: string[]) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const has = (x: string) => items.some((y) => y.toLowerCase() === x.toLowerCase());
+  const toggle = (x: string) => onChange(has(x) ? items.filter((y) => y.toLowerCase() !== x.toLowerCase()) : [...items, x]);
+  const own = items.filter((x) => !TOOLS.some((y) => y.toLowerCase() === x.toLowerCase()));
+  function add() {
+    const parts = text.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    setText('');
+    const next = [...items];
+    for (const x of parts) if (!next.some((y) => y.toLowerCase() === x.toLowerCase())) next.push(x);
+    onChange(next);
+  }
+  return (
+    <View style={s.tools}>
+      <Pressable onPress={() => setEditing((e) => !e)} style={s.toolsHead} accessibilityRole="button" accessibilityState={{ expanded: editing }} hitSlop={6}>
+        <Text style={s.toolsLine} numberOfLines={editing ? undefined : 1}>
+          <Text style={s.toolsLabel}>Meine Küchenhelfer: </Text>
+          {items.length ? items.join(', ') : 'nur Messer und Brett'}
+        </Text>
+        <Text style={s.toolsLink}>{editing ? 'fertig' : 'ändern'}</Text>
+      </Pressable>
+      {editing && (
+        <>
+          <View style={s.toolChips}>
+            {[...TOOLS, ...own].map((x) => {
+              const on = has(x);
+              return (
+                <Hov key={x} style={[s.toolChip, on && s.toolChipOn]} onPress={() => toggle(x)} hoverStyle={{ borderColor: C.red }}
+                  accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={x}>
+                  <Text style={[s.toolChipText, on && s.toolChipTextOn]}>{on ? '✓ ' : ''}{x}</Text>
+                </Hov>
+              );
+            })}
+          </View>
+          <View style={s.toolsAdd}>
+            <TextInput
+              style={s.toolsInput}
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={add}
+              placeholder="Noch etwas? z. B. Waffeleisen"
+              placeholderTextColor={C.mut}
+              returnKeyType="done"
+              submitBehavior="submit"
+              accessibilityLabel="Küchenhelfer ergänzen"
+            />
+            {!!text.trim() && (
+              <Pressable onPress={add} hitSlop={8} accessibilityLabel="Küchenhelfer hinzufügen">
+                <Text style={s.toolsLink}>hinzufügen</Text>
+              </Pressable>
+            )}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -1495,6 +1561,18 @@ const s = StyleSheet.create({
     textAlign: 'center',
     paddingTop: 4,
   },
+  tools: { marginTop: 2, paddingBottom: 4 },
+  toolsHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10, minHeight: 32 },
+  toolsLine: { flex: 1, fontFamily: F.italic, fontSize: 14, color: C.mut },
+  toolsLabel: { fontFamily: F.italic, color: C.ink },
+  toolsLink: { fontFamily: F.italic, fontSize: 14, color: C.red, textDecorationLine: 'underline' },
+  toolChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  toolChip: { borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, paddingVertical: 4, paddingHorizontal: 10, minHeight: 30, justifyContent: 'center' },
+  toolChipOn: { backgroundColor: C.paper, borderColor: C.red },
+  toolChipText: { fontFamily: F.body, fontSize: 13, color: C.mut },
+  toolChipTextOn: { color: C.red },
+  toolsAdd: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  toolsInput: { flex: 1, fontFamily: F.italic, fontSize: 14, color: C.ink, borderBottomWidth: HAIRLINE, borderColor: C.line, height: 34, paddingHorizontal: 2, backgroundColor: 'transparent' },
   basicsHead: {
     flexDirection: 'row',
     alignItems: 'center',

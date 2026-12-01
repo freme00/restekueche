@@ -53,6 +53,8 @@ export interface AiRequest {
   persons: number;
   /** Grundausstattung, die immer da ist */
   basics: string[];
+  /** vorhandene Küchenhelfer (optional) */
+  tools?: string[];
   /** konkreter Rezeptwunsch, z. B. „Carbonara“ (optional) */
   wish?: string;
 }
@@ -69,6 +71,9 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
   const userText = [
     `Meine Vorräte: ${req.pantry.join('; ')}.`,
     req.basics.length ? `Grundausstattung (immer da): ${req.basics.join(', ')}, Wasser.` : 'Es gibt keine weiteren Grundzutaten außer Wasser.',
+    req.tools?.length
+      ? `Meine Küchenhelfer: ${req.tools.join(', ')} (Messer, Brett, Schüsseln und Löffel sind immer da). Schlage nur Gerichte vor, die man damit zubereiten kann, und nenne in den Schritten nur diese Geräte.`
+      : '',
     `Küchenrichtung: ${req.cuisine === 'alle' ? 'beliebig' : cuisineLabel(req.cuisine)}.`,
     `Es essen ${req.persons} ${req.persons === 1 ? 'Person' : 'Personen'} mit.`,
     req.maxMinutes ? `Zeitlimit: höchstens ${req.maxMinutes} Minuten insgesamt, inklusive Vorbereitung.` : '',

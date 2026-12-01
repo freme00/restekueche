@@ -104,3 +104,10 @@ test('Zeichnung passt zum Gericht', () => {
   assert.equal(dishKind('Irgendwas', 'topf'), 'topf');
   assert.equal(dishKind('Irgendwas', 'quatsch'), 'pfanne');
 });
+
+test('matchLocal lässt Ofengerichte weg, wenn kein Ofen da ist', () => {
+  const withOven = matchLocal(['Feta', 'Zucchini', 'Tomate'], { cuisine: 'mediterran', maxMinutes: 0, basics: BASICS, tools: ['Herd', 'Backofen'] });
+  assert.ok(withOven.some((r) => r.name === 'Ofen-Feta mit Gemüse'));
+  const noOven = matchLocal(['Feta', 'Zucchini', 'Tomate'], { cuisine: 'mediterran', maxMinutes: 0, basics: BASICS, tools: ['Herd', 'Pfanne'] });
+  assert.ok(!noOven.some((r) => r.name === 'Ofen-Feta mit Gemüse'));
+});

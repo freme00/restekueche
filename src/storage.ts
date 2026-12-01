@@ -14,6 +14,8 @@ export interface SavedState {
   persons?: number;
   /** Grundausstattung; fehlt in alten Speicherständen */
   basics?: string[];
+  /** vorhandene Küchenhelfer; fehlt in alten Speicherständen */
+  tools?: string[];
   /** zuletzt offener Schritt und Vorschläge, damit Neuladen nichts verliert */
   step?: number;
   results?: unknown[];

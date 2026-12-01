@@ -25,6 +25,14 @@ export const CUISINES: { key: CuisineKey; label: string }[] = [
 /** Standard-Grundausstattung; der Nutzer kann sie in der App beliebig ändern. */
 export const BASICS = ['Salz', 'Pfeffer', 'Öl', 'Zucker', 'Mehl'];
 
+/** Küchenhelfer zum schnellen Antippen; dazu kann man eigene ergänzen. */
+export const TOOLS = ['Herd', 'Backofen', 'Pfanne', 'Topf', 'Mikrowelle', 'Pürierstab', 'Airfryer', 'Wok', 'Toaster'];
+/** Was eine normale Küche hat, solange man nichts anderes einträgt. */
+export const DEFAULT_TOOLS = ['Herd', 'Backofen', 'Pfanne', 'Topf'];
+
+/** Ob ohne diese Küchenhelfer gebacken oder überbacken werden kann. */
+export const canBake = (tools?: string[]) => !tools || tools.some((x) => /ofen|airfryer|heißluft|heissluft/i.test(x));
+
 /** Welche Zeichnung zu einem Gericht passt. */
 export type DishKind =
   | 'pfanne' | 'nudeln' | 'schale' | 'topf' | 'fladen' | 'salat' | 'brot' | 'ofen'
@@ -231,6 +239,8 @@ export interface MatchOptions {
   persons?: number;
   /** Grundausstattung, die immer da ist (z. B. Salz, Öl, Reis) */
   basics: string[];
+  /** vorhandene Küchenhelfer; ohne Ofen fallen Ofengerichte weg */
+  tools?: string[];
   limit?: number;
 }
 
@@ -238,6 +248,7 @@ export interface MatchOptions {
 export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
   return DB.filter((r) => opts.cuisine === 'alle' || r.cuisine === opts.cuisine)
     .filter((r) => !opts.maxMinutes || r.time <= opts.maxMinutes)
+    .filter((r) => canBake(opts.tools) || !['ofen', 'pizza'].includes(dishKind(r.name)))
     .map((r) => {
       const inPantry = (x: string) => hasIngredient(pantry, x);
       const inBasics = (x: string) => hasIngredient(opts.basics, x);
