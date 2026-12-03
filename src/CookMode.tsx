@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { DishArt } from './DishArt';
 import { Seal } from './Seal';
 import { PlateIllustration } from './Illustration';
-import { EASE, Hov, ND, PopIn, reduceMotion } from './motion';
+import { EASE, Hov, ND, reduceMotion } from './motion';
+import { AlarmCard, AlarmClock, MAX_TIMERS, mmss, type TimersApi } from './Timers';
 import type { Suggestion } from './recipes';
 import { BTN, C, F, HAIRLINE } from './theme';
 import { mentions, minutesIn, timerPurpose } from './cooktext';
@@ -15,8 +15,12 @@ export { mentions, minutesIn, timerPurpose };
  * Weiter per Wischen, Pfeiltasten, Leertaste oder Knopf.
  * Seiten: 0 = "Alles bereit?", 1..n = Schritte, n+1 = "Guten Appetit!".
  */
-export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => void }) {
-  const [page, setPage] = useState(0);
+export function CookMode({ r, onClose, t, startPage = 0, onPage }: { r: Suggestion | null; onClose: () => void; t: TimersApi; startPage?: number; onPage?: (page: number) => void }) {
+  const [page, setPageRaw] = useState(0);
+  const setPage = (p: number) => {
+    setPageRaw(p);
+    onPage?.(p);
+  };
   const { width, height } = useWindowDimensions();
   const wide = width >= 860;
   const steps = r?.steps ?? [];
@@ -27,7 +31,10 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   // Alles auf einer Seite soll ins Fenster passen: Inhalt messen und bei Bedarf schrittweise verkleinern
   const [viewH, setViewH] = useState(0);
   const [fit, setFit] = useState(1);
-  useEffect(() => setFit(1), [page, width, height]);
+  // neu messen, wenn sich die Seite, das Fenster oder die Weckerleiste ändert (sonst bliebe die Schrift klein)
+  const [picker, setPicker] = useState(false);
+  const timers = t.timers;
+  useEffect(() => setFit(1), [page, width, height, picker, timers.length]);
   const innerH = useRef(0);
   const onInner = (h: number) => {
     innerH.current = h;
@@ -51,70 +58,26 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   useEffect(() => {
     if (r && r.name !== openName.current) {
       openName.current = r.name;
-      setPage(0);
-      pageRef.current = 0;
-      setTimers([]);
+      // nach dem Neuladen geht es auf der Seite weiter, auf der sie war
+      const p = Math.max(0, Math.min(startPage, r.steps.length + 1));
+      setPageRaw(p);
+      pageRef.current = p;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r]);
 
-  // Bildschirm bleibt an, solange der Kochmodus offen ist (Safari ab 16.4, Chrome)
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !r) return;
-    const nav: any = typeof navigator !== 'undefined' ? navigator : null;
-    if (!nav?.wakeLock?.request) return;
-    let lock: any = null;
-    let alive = true;
-    const ask = () =>
-      nav.wakeLock
-        .request('screen')
-        .then((l: any) => (alive ? (lock = l) : l.release()))
-        .catch(() => {});
-    const onVis = () => document.visibilityState === 'visible' && ask();
-    ask();
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      alive = false;
-      document.removeEventListener('visibilitychange', onVis);
-      lock?.release?.().catch?.(() => {});
-    };
-  }, [r]);
-
-  // Küchenwecker: mehrere gleichzeitig, oben nebeneinander
-  type Wecker = { id: number; step: number; end: number; total: number; label: string };
-  const [timers, setTimers] = useState<Wecker[]>([]);
-  const [picker, setPicker] = useState(false);
+  // Küchenwecker gehören der ganzen App (src/Timers.tsx); hier werden sie gestellt und oben angezeigt
   const [pickName, setPickName] = useState('');
-  const nextId = useRef(1);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!timers.length) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(id);
-  }, [timers.length]);
   useEffect(() => {
     if (!r) setPicker(false);
   }, [r]);
-  const leftOf = (t: Wecker) => Math.max(0, Math.ceil((t.end - now) / 1000));
-  // klingelt beim Ablaufen und noch zweimal nach, solange niemand abstellt
-  const rung = useRef(new Map<number, number>());
-  useEffect(() => {
-    for (const t of timers) {
-      if (now < t.end) continue;
-      const due = Math.min(3, Math.floor((now - t.end) / 5000) + 1);
-      if ((rung.current.get(t.id) ?? 0) < due) {
-        rung.current.set(t.id, due);
-        beep();
-      }
-    }
-  });
-  const MAX_TIMERS = 4;
+  const leftOf = t.leftOf;
   function addTimer(step: number, mins: number, label: string) {
-    setTimers((ts) => (ts.length >= MAX_TIMERS ? ts : [...ts, { id: nextId.current++, step, end: Date.now() + mins * 60000, total: mins, label }]));
+    t.add(step, mins, label, step > 0 ? r?.name : undefined);
     setPicker(false);
     setPickName('');
   }
-  const removeTimer = (id: number) => setTimers((ts) => ts.filter((t) => t.id !== id));
+  const removeTimer = t.remove;
 
   function go(next: number) {
     const cur = pageRef.current;
@@ -160,14 +123,17 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   ).current;
 
   // Tastatur am Mac: Pfeile und Leertaste (Escape schließt über das Rezept-Fenster)
+  const open = !!r;
   useEffect(() => {
-    if (Platform.OS !== 'web' || !r) return;
+    if (Platform.OS !== 'web' || !open) return;
+    // der Knopf „Jetzt kochen“ liegt jetzt unter dem Kochmodus: Fokus lösen, damit die Leertaste gleich blättert
+    (document.activeElement as HTMLElement | null)?.blur?.();
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      // Enter/Leertaste auf einem Knopf lösen den Knopf aus, nicht das Blättern
       const el = e.target as HTMLElement | null;
-      if ((e.key === 'Enter' || e.key === ' ') && el?.closest?.('[role="button"],button,a')) return;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      // Enter/Leertaste auf einem Knopf im Kochmodus lösen den Knopf aus, nicht das Blättern
+      if ((e.key === 'Enter' || e.key === ' ') && el?.closest?.('#kochmodus') && el.closest('[role="button"],button,a')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         goRef.current(pageRef.current + 1);
@@ -178,7 +144,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [r, onClose]);
+  }, [open]);
 
   if (!r) return null;
   const ingredients = [
@@ -203,20 +169,24 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
   const mins = minutesIn(stepText);
   // Zutaten, die in diesem Schritt vorkommen, als kleine Pillen darunter
   const inStep = ingredients.filter((it) => mentions(stepText, it.x));
-  const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-  const stepTimer = timers.find((t) => t.step === page);
-  const ringing = timers.find((t) => leftOf(t) === 0);
+  const mine = (x: { recipe?: string }) => !x.recipe || x.recipe === r.name;
+  const stepTimer = page > 0 ? timers.find((x) => x.step === page && mine(x)) : undefined;
+  const ringing = t.ringing;
+  // wenig Platz (iPhone, niedriges Mac-Fenster): Wecker als schmale Zeile
+  const compact = !wide || height < 700;
+  // der Wecker des gezeigten Schritts steht schon groß im Schritt
+  const chips = compact ? timers.filter((x) => x !== stepTimer || leftOf(x) === 0) : timers;
   const stepLeft = stepTimer ? leftOf(stepTimer) : 0;
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, s.wrap, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}>
+    <Animated.View nativeID="kochmodus" style={[StyleSheet.absoluteFill, s.wrap, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}>
       {/* Kopf: Titel, Fortschritt, Schließen */}
       <View style={[s.head, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         <View style={{ transform: [{ rotate: '-10deg' }] }}>
-          <Seal size={wide ? 96 : 54} />
+          <Seal size={wide && height >= 700 ? 96 : 54} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.kicker}>KOCHMODUS</Text>
+          <Text style={s.kicker} numberOfLines={1}>KOCHMODUS</Text>
           <Text style={[s.title, !wide && { fontSize: 22, lineHeight: 24 }]} numberOfLines={wide ? 1 : 2}>
             {r.name.toUpperCase()}
           </Text>
@@ -237,31 +207,32 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
           <Text style={s.closeX}>×</Text>
         </Hov>
       </View>
-      {(picker || timers.length > 0) && (
-        <View style={[s.timerRow, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
-          {timers.map((t) => {
-            const sec = leftOf(t);
+      {(picker || chips.length > 0) && (
+        <View style={[s.timerRow, compact && { gap: 6, paddingTop: 10 }, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
+          {chips.map((x) => {
+            const sec = leftOf(x);
             const done = sec === 0;
-            const frac = done ? 1 : 1 - sec / (t.total * 60);
-            const where = t.step > 0 ? `Schritt ${t.step}` : `${t.total} Min.`;
+            const frac = done ? 1 : 1 - sec / (x.total * 60);
+            const here = x.step > 0 && mine(x);
+            const where = here ? `Schritt ${x.step}` : `${x.total} Min.`;
             return (
-              <View key={t.id} style={[s.tChip, done && s.tChipDone]}>
+              <View key={x.id} style={[s.tChip, compact && s.tChipSmall, done && s.tChipDone]}>
                 {!done && <View pointerEvents="none" style={[s.tFill, { width: `${Math.round(frac * 100)}%` as any }]} />}
                 <Hov
-                  onPress={() => (done ? removeTimer(t.id) : t.step > 0 ? go(t.step) : undefined)}
-                  style={s.tMain}
-                  accessibilityLabel={done ? `${t.label}: Zeit ist um, abstellen` : `${t.label}, ${where}, noch ${mmss(sec)}`}
+                  onPress={() => (done ? removeTimer(x.id) : here ? go(x.step) : undefined)}
+                  style={[s.tMain, compact && s.tMainSmall]}
+                  accessibilityLabel={done ? `${x.label}: Zeit ist um, abstellen` : `${x.label}, ${where}, noch ${mmss(sec)}`}
                 >
-                  <Text style={[s.tLabel, { maxWidth: wide ? 210 : 132 }, done && { color: C.paper }]} numberOfLines={1}>
-                    {t.label}
+                  <Text style={[s.tLabel, { maxWidth: wide ? 210 : compact ? 110 : 132 }, done && { color: C.paper }]} numberOfLines={1}>
+                    {x.label}
                   </Text>
                   <View style={s.tLine}>
                     {done && <AlarmClock size={20} color={C.paper} ringing={!ringing} />}
-                    <Text style={done ? s.tDone : s.tTime}>{done ? 'Zeit ist um!' : mmss(sec)}</Text>
-                    {!done && <Text style={s.tWhere}>{where}</Text>}
+                    <Text style={[done ? s.tDone : s.tTime, compact && !done && s.tTimeSmall]}>{done ? 'Zeit ist um!' : mmss(sec)}</Text>
+                    {!done && !compact && <Text style={s.tWhere}>{where}</Text>}
                   </View>
                 </Hov>
-                <Hov onPress={() => removeTimer(t.id)} hitSlop={6} style={s.tX} accessibilityLabel={`${t.label} abstellen`}>
+                <Hov onPress={() => removeTimer(x.id)} style={s.tX} accessibilityLabel={`${x.label} abstellen`}>
                   <Text style={[s.tXText, done && { color: C.paper }]}>{done ? '✓' : '×'}</Text>
                 </Hov>
               </View>
@@ -278,7 +249,6 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                 style={[s.pickInput, { width: wide ? 200 : '100%' }]}
                 accessibilityLabel="Wofür ist der Wecker?"
                 maxLength={28}
-                onSubmitEditing={() => addTimer(0, 5, pickName.trim() || 'Eigener Wecker')}
                 returnKeyType="done"
               />
               {[3, 5, 10, 15, 20, 30].map((m) => (
@@ -292,7 +262,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
       )}
       <View style={[s.bar, { paddingHorizontal: wide ? 48 : 22 }, BOX]}>
         {Array.from({ length: last + 1 }, (_, i) => (
-          <Pressable key={i} onPress={() => go(i)} style={s.barHit} accessibilityLabel={i === 0 ? 'Vorbereitung' : i === last ? 'Fertig' : `Schritt ${i}`}>
+          <Pressable key={i} onPress={() => go(i)} style={s.barHit} accessibilityRole="button" accessibilityLabel={i === 0 ? 'Vorbereitung' : i === last ? 'Fertig' : `Schritt ${i}`} accessibilityState={{ selected: i === page }}>
             <View style={[s.barSeg, i <= page && { backgroundColor: C.red }]} />
           </Pressable>
         ))}
@@ -378,11 +348,13 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
                   <View style={{ transform: [{ scale: 1.6 * fit }], marginVertical: Math.round(30 * fit) }}>
                     <PlateIllustration />
                   </View>
-                  <Text style={s.done}>Guten Appetit!</Text>
+                  <Text style={[s.done, fit < 1 && { fontSize: Math.round(64 * Math.max(0.6, fit)), lineHeight: Math.round(70 * Math.max(0.6, fit)) }]}>Guten Appetit!</Text>
                   <Text style={s.sub}>Hmm, wie das duftet. Ab an den Tisch, solange es warm ist.</Text>
-                  <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
-                    <Seal size={Math.round((wide ? 190 : 140) * fit)} />
-                  </View>
+                  {fit >= 0.8 && (
+                    <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
+                      <Seal size={Math.round((wide ? 190 : 140) * fit)} />
+                    </View>
+                  )}
                 </>
               )}
             </View>
@@ -414,35 +386,7 @@ export function CookMode({ r, onClose }: { r: Suggestion | null; onClose: () => 
       </View>
       </View>
 
-      {/* Klingel-Karte: erscheint, sobald ein Wecker abgelaufen ist */}
-      {ringing && (
-        <View style={[StyleSheet.absoluteFill, s.ringBack]} pointerEvents="box-none">
-          <PopIn>
-          <View style={[s.ringCard, { width: Math.min(380, width - 40) }]} accessibilityRole="alert">
-            <AlarmClock size={wide ? 112 : 92} color={C.red} ringing />
-            <Text style={s.ringTitle}>ZEIT IST UM!</Text>
-            <Text style={s.ringLabel}>{ringing.label}</Text>
-            {ringing.step > 0 && <Text style={s.ringWhere}>Schritt {ringing.step}</Text>}
-            <Hov onPress={() => removeTimer(ringing.id)} style={[s.nextBtn, { marginTop: 22, alignSelf: 'stretch' }]} hoverStyle={s.nextHover} pressStyle={BTN.pressed} accessibilityLabel="Wecker abstellen">
-              <View style={BTN.frame} pointerEvents="none" />
-              <Text style={[s.nextText, { textAlign: 'center' }]}>Abstellen ✓</Text>
-            </Hov>
-            {ringing.step > 0 && ringing.step !== page && (
-              <Hov
-                onPress={() => {
-                  removeTimer(ringing.id);
-                  go(ringing.step);
-                }}
-                style={s.ringLink}
-                accessibilityLabel={`Abstellen und zu Schritt ${ringing.step}`}
-              >
-                <Text style={s.ringLinkText}>Abstellen und zu Schritt {ringing.step}</Text>
-              </Hov>
-            )}
-          </View>
-          </PopIn>
-        </View>
-      )}
+      <AlarmCard t={t} goto={ringing && ringing.step > 0 && mine(ringing) && ringing.step !== page ? go : undefined} />
     </Animated.View>
   );
 }
@@ -455,11 +399,11 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingTop: 18, paddingBottom: 0, gap: 12 },
   kicker: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2.5, color: C.red },
   title: { fontFamily: F.display, fontSize: 28, lineHeight: 32, color: C.ink, paddingTop: 2 },
-  close: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: 999, borderWidth: 1.5, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
   closeX: { fontSize: 26, color: C.red, marginTop: -3 },
   bar: { flexDirection: 'row', gap: 6 },
   barHit: { flex: 1, paddingVertical: 20 },
-  barSeg: { height: 4, borderRadius: 2, backgroundColor: C.sand },
+  barSeg: { height: 4, borderRadius: 2, backgroundColor: C.pink },
   page: { flexGrow: 1, justifyContent: 'center', paddingVertical: 28 },
   inner: { width: '100%', alignSelf: 'center', alignItems: 'center' },
   big: { fontFamily: F.display, fontSize: 56, lineHeight: 56, color: C.red, marginTop: 18, paddingTop: 6, textAlign: 'center' },
@@ -479,6 +423,9 @@ const s = StyleSheet.create({
   timerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 14 },
   tChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.paper, borderRadius: 2, overflow: 'hidden', borderWidth: 1.5, borderColor: C.pink, minHeight: 52 },
   tChipDone: { backgroundColor: C.red, borderColor: C.red },
+  tChipSmall: { minHeight: 44, flexShrink: 1 },
+  tMainSmall: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2, paddingLeft: 12, flexShrink: 1 },
+  tTimeSmall: { fontSize: 24, lineHeight: 28 },
   tFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: C.blush },
   tMain: { paddingLeft: 14, paddingRight: 6, paddingVertical: 6, justifyContent: 'center' },
   tLabel: { fontFamily: F.semibold, fontSize: 13, color: C.red },
@@ -491,13 +438,6 @@ const s = StyleSheet.create({
   pick: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' },
   pickLabel: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 2, color: C.mut, marginRight: 2 },
   pickInput: { borderBottomWidth: 1, borderColor: C.red, fontFamily: F.body, fontSize: 16, color: C.ink, paddingVertical: 8, minHeight: 44 },
-  ringBack: { backgroundColor: 'rgba(250,244,230,0.78)', alignItems: 'center', justifyContent: 'center' },
-  ringCard: { backgroundColor: C.bg, borderWidth: 1, borderColor: C.red, borderRadius: 2, paddingVertical: 28, paddingHorizontal: 26, alignItems: 'center', shadowColor: '#EDA08F', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 8, height: 8 } },
-  ringTitle: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.red, marginTop: 14, paddingTop: 4 },
-  ringLabel: { fontFamily: F.semibold, fontSize: 19, color: C.ink, marginTop: 6, textAlign: 'center' },
-  ringWhere: { fontFamily: F.italic, fontSize: 15, color: C.mut, marginTop: 4 },
-  ringLink: { marginTop: 12, minHeight: 40, justifyContent: 'center' },
-  ringLinkText: { fontFamily: F.semibold, fontSize: 15, color: C.red, textDecorationLine: 'underline' },
   pickBtn: { borderWidth: 1, borderColor: C.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   pickBtnText: { fontFamily: F.semibold, fontSize: 15, color: C.red },
   ingText: { fontFamily: F.body, fontSize: 17, color: C.ink, textAlign: 'center' },
@@ -522,70 +462,3 @@ const s = StyleSheet.create({
   nextHover: BTN.hover,
   nextText: BTN.text,
 });
-
-/** Findet "8 Minuten", "8 Min." oder "8-10 Minuten" (nimmt die größere Zahl). */
-
-/** Kurzer Gong im Browser, wenn der Wecker abläuft. */
-function beep() {
-  if (Platform.OS !== 'web') return;
-  try {
-    const A: any = (window as any).AudioContext || (window as any).webkitAudioContext;
-    if (!A) return;
-    const ctx = new A();
-    [0, 0.35, 0.7].forEach((t) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.32);
-    });
-  } catch {}
-}
-
-/** Kommt die Zutat im Schritt vor? Vergleicht Wortanfänge, z. B. "Eier" in "die Eier verquirlen", "Zucchini" in "Zucchinischeiben". */
-
-
-/** Kleiner Wecker zum Klingeln: wackelt, solange ringing gesetzt ist. */
-export function AlarmClock({ size = 40, color = C.red, ringing = false }: { size?: number; color?: string; ringing?: boolean }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!ringing || reduceMotion()) return;
-    const shake = (to: number) => Animated.timing(v, { toValue: to, duration: 60, easing: Easing.linear, useNativeDriver: ND });
-    const loop = Animated.loop(Animated.sequence([shake(1), shake(-1), shake(1), shake(-1), shake(1), shake(-1), shake(0), Animated.delay(520)]));
-    loop.start();
-    return () => {
-      loop.stop();
-      v.setValue(0);
-    };
-  }, [ringing, v]);
-  const rot = v.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] });
-  const jump = v.interpolate({ inputRange: [-1, 0, 1], outputRange: [-size * 0.03, 0, -size * 0.03] });
-  const waves = v.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 0.25, 1] });
-  return (
-    <View style={{ width: size, height: size }} pointerEvents="none">
-      {ringing && (
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: waves }]}>
-          <Svg width={size} height={size} viewBox="0 0 48 48">
-            <Path d="M4 18 Q1.5 24 4 30 M44 18 Q46.5 24 44 30" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="round" />
-          </Svg>
-        </Animated.View>
-      )}
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: jump }, { rotate: rot }] }]}>
-        <Svg width={size} height={size} viewBox="0 0 48 48">
-          <Path d="M8.5 14 A7 7 0 0 1 18 6.2 Z" fill={color} />
-          <Path d="M39.5 14 A7 7 0 0 0 30 6.2 Z" fill={color} />
-          <Path d="M20 7.4 L28 7.4 M24 7.4 L24 10.6" stroke={color} strokeWidth={2} strokeLinecap="round" />
-          <Path d="M14 39.5 L11 43.5 M34 39.5 L37 43.5" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
-          <Circle cx="24" cy="26" r="14.5" fill={color} />
-          <Circle cx="24" cy="26" r="11" fill={color === C.paper ? C.red : C.paper} />
-          <Path d="M24 26 L24 18.6 M24 26 L29 29" stroke={color} strokeWidth={2} strokeLinecap="round" />
-          <Circle cx="24" cy="26" r="1.6" fill={color} />
-        </Svg>
-      </Animated.View>
-    </View>
-  );
-}

@@ -679,7 +679,7 @@ export function withStroke(width: number, base: number, draw: () => JSX.Element)
 export function DishArt({ kind, width = 160, height = 120 }: { kind: DishKind; width?: number; height?: number }) {
   const Art = KINDS[kind] ?? RiceBowl;
   return (
-    <Svg width={width} height={height} viewBox="0 0 160 120" accessibilityLabel={`Zeichnung: ${kind}`}>
+    <Svg width={width} height={height} viewBox="0 0 160 120">
       {withStroke(width, 170, Art)}
     </Svg>
   );

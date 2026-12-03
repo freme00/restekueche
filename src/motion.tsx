@@ -157,6 +157,7 @@ export function Hov({ style, hoverStyle, pressStyle, onHoverIn, onHoverOut, ...r
   const [h, setH] = useState(false);
   return (
     <Pressable
+      accessibilityRole="button"
       {...rest}
       onHoverIn={(e) => {
         setH(true);
@@ -182,7 +183,7 @@ export function useHover() {
 export function HoverShift({ children, x = 0, rotate = 0, scale = 1, style }: { children: ReactNode; x?: number; rotate?: number; scale?: number; style?: StyleProp<ViewStyle> }) {
   const hv = useHover();
   return (
-    <Pressable onHoverIn={hv.onHoverIn} onHoverOut={hv.onHoverOut} style={style as any} accessible={false}>
+    <Pressable onHoverIn={hv.onHoverIn} onHoverOut={hv.onHoverOut} style={style as any} accessible={false} focusable={false} tabIndex={-1}>
       <Animated.View
         style={{
           transform: [

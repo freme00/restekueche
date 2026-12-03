@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Svg, { Defs, Ellipse, G, Image as SvgImage, Path, RadialGradient, Stop } from 'react-native-svg';
 import { reduceMotion } from './motion';
 import { CLOUD, HANDMUG, HEAD, PLATE } from './vickyArt';
@@ -92,6 +92,18 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
   };
   const goRef = useRef(go);
   goRef.current = go;
+  // nur zeichnen, solange das Bild zu sehen ist (spart Akku, während unten getippt wird)
+  const rootRef = useRef<any>(null);
+  const visible = useRef(true);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (Platform.OS !== 'web' || typeof IntersectionObserver === 'undefined' || !el || typeof el.getBoundingClientRect !== 'function') return;
+    const io = new IntersectionObserver((entries) => {
+      visible.current = entries[entries.length - 1]?.isIntersecting ?? true;
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     goRef.current('talk', talking ? 1 : 0, talking ? 320 : 450);
@@ -101,11 +113,11 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
     let alive = true;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const later = (ms: number, f: () => void) => timers.push(setTimeout(() => alive && f(), ms));
-    const still = reduceMotion();
     // Ablauf wie früher: kurze Pause, Herz in der Wolke; jede zweite bis dritte Runde ein Schluck Tee
     let sinceSip = 0;
     const cycle = () => {
-      if (still) return;
+      // „Bewegung reduzieren“ kann auch später eingeschaltet werden: dann ruht das Bild und schaut ab und zu wieder nach
+      if (reduceMotion()) return void later(4000, cycle);
       let t = 1800 + Math.random() * 1500;
       later(t, () => {
         setSpot((i) => (i + 1 + Math.floor(Math.random() * (CLOUD_SPOTS.length - 1))) % CLOUD_SPOTS.length);
@@ -127,6 +139,7 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
     };
     const blink = () => {
       later(2200 + Math.random() * 3800, () => {
+        if (reduceMotion()) return blink();
         vals.current.blink = 1;
         later(130, () => { vals.current.blink = 0; });
         if (Math.random() < 0.2) later(300, () => { vals.current.blink = 1; later(120, () => { vals.current.blink = 0; }); });
@@ -135,13 +148,18 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
     };
     const go = (k: keyof Anim, to: number, dur: number, fn = ease) => goRef.current(k, to, dur, fn);
     cycle();
-    if (!still) blink();
+    blink();
     // Bildfolge: nur neu zeichnen, wenn sich etwas bewegt (Dampf ruhig mit ~20 Bildern pro Sekunde)
     let raf = 0;
     let lastDraw = 0;
     let shown = '';
     const tick = () => {
       if (!alive) return;
+      if (!visible.current || (typeof document !== 'undefined' && document.hidden)) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      const still = reduceMotion();
       const now = Date.now();
       const v = vals.current;
       let moving = false;
@@ -189,6 +207,7 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
 
   return (
     <View
+      ref={rootRef}
       style={{ width, height }}
       accessibilityLabel="Zeichnung: Vicky mit Haarknoten steht am Tresen unter einem rosa Rundbogen, trinkt ab und zu aus ihrem Herzbecher und denkt an etwas Schönes"
     >
