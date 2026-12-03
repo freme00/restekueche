@@ -1,28 +1,58 @@
 // Reine Text-Helfer für den Kochmodus (ohne React Native, damit testbar)
 
-export function minutesIn(t: string): number {
-  const m = t.match(/(\d+)(?:\s*(?:-|–|bis)\s*(\d+))?\s*(?:Minuten|Minute|Min\.?)(?![a-zäöü])/i);
-  if (!m) return 0;
-  const n = Number(m[2] ?? m[1]);
-  return n > 0 && n <= 180 ? n : 0;
+const TIME = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*(Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöü])|(?:eine[rn]?\s+)?(halben?|dreiviertel|viertel)\s?stunde|eine[rn]?\s+stunde/gi;
+
+/** Alle Zeitangaben eines Texts in Minuten, mit ihrer Stelle im Text. */
+function times(t: string): { mins: number; index: number; length: number }[] {
+  const out: { mins: number; index: number; length: number }[] = [];
+  for (const m of t.matchAll(TIME)) {
+    let mins: number;
+    if (m[1]) {
+      const n = Number((m[2] ?? m[1]).replace(',', '.'));
+      mins = /^(st)/i.test(m[3]) ? n * 60 : n;
+    } else if (m[4]) mins = /^halb/i.test(m[4]) ? 30 : /^drei/i.test(m[4]) ? 45 : 15;
+    else mins = 60;
+    mins = Math.ceil(mins);
+    if (mins > 0 && mins <= 180) out.push({ mins, index: m.index ?? 0, length: m[0].length });
+  }
+  return out;
 }
 
+/** Die Zeit, für die sich ein Wecker lohnt: bei mehreren Angaben in einem Schritt die längste. */
+function mainTime(t: string) {
+  return times(t).reduce<{ mins: number; index: number; length: number } | null>((best, x) => (!best || x.mins > best.mins ? x : best), null);
+}
+
+export function minutesIn(t: string): number {
+  return mainTime(t)?.mins ?? 0;
+}
+
+// Wörter, in denen eine Zutat nur steckt, ohne gemeint zu sein
+const NOT_MEANT = /^(?:kokos|butter|kondens)milch|^erdnussbutter|pulver$|mark$|wasser$/;
+const EGG = /^(?:ei|eier|eiern|eigelb|eiweiß)$|(?:spiegel|rühr)ei(?:er|ern)?$/;
+
 export function mentions(step: string, ingredient: string): boolean {
-  const t = step.toLowerCase();
   const words = ingredient
     .toLowerCase()
     .replace(/^(\d+[.,]?\d*\s*(g|kg|ml|l|el|tl|stück|stk\.?)?\s*)|^(eine?|halbe?|ein paar|etwas)\s+/g, '')
     .split(/[\s,/-]+/)
     .filter((w) => w.length >= 2);
-  const tokens = t.split(/[^a-zäöüß]+/);
-  return words.some((w) => (w.length <= 3 ? tokens.some((x) => x.startsWith(w)) : t.includes(w.slice(0, Math.max(4, w.length - 2)))));
+  const tokens = step.toLowerCase().split(/[^a-zäöüß]+/).filter(Boolean);
+  return words.some((w) => {
+    if (EGG.test(w)) return tokens.some((x) => EGG.test(x));
+    if (w.length <= 3) return tokens.some((x) => x.startsWith(w));
+    // „Hackfleisch“ steht im Schritt oft nur als „Hack“
+    if (w === 'hackfleisch' && tokens.includes('hack')) return true;
+    const stem = w.slice(0, Math.max(4, w.length - 2));
+    return tokens.some((x) => x.includes(stem) && !(NOT_MEANT.test(x) && !NOT_MEANT.test(w)));
+  });
 }
 
 // Koch-Verben, an denen man erkennt, wofür ein Wecker läuft
 const VERBS = [
   'kochen', 'köcheln', 'garen', 'braten', 'backen', 'rösten', 'dünsten', 'schmoren', 'dämpfen', 'blanchieren', 'frittieren',
   'grillen', 'simmern', 'reduzieren', 'marinieren', 'quellen', 'ziehen', 'ruhen', 'stocken', 'abkühlen', 'gehen', 'karamellisieren',
-  'brutzeln', 'schmelzen', 'auftauen', 'einweichen', 'abtropfen', 'rühren', 'pochieren', 'glasieren',
+  'brutzeln', 'schwitzen', 'erhitzen', 'schmelzen', 'auftauen', 'einweichen', 'abtropfen', 'rühren', 'pochieren', 'glasieren',
 ];
 const BASICS = /^(wasser|salz|pfeffer|öl|olivenöl|zucker|mehl|butter|essig|brühe)$/i;
 const verbIn = (word: string) => {
@@ -40,12 +70,23 @@ const verbIn = (word: string) => {
 /** Kurzer Name für einen Wecker aus dem Schritt, z. B. „Eier stocken lassen“ oder „Nudeln kochen“. */
 export function timerPurpose(step: string, ingredients: string[], no = 0): string {
   const fallback = no > 0 ? `Schritt ${no}` : 'Wecker';
-  const re = /(\d+)(?:\s*(?:-|–|bis)\s*\d+)?\s*(?:Minuten|Minute|Min\.?)(?![a-zäöü])/i;
+  const main = mainTime(step);
+  if (!main) return fallback;
+  // der Satz, in dem die Zeit steht
   const sentences = step.split(/(?<=[.!?;])\s+/);
-  const si = Math.max(0, sentences.findIndex((x) => re.test(x)));
+  let offset = 0;
+  let si = 0;
+  for (let i = 0; i < sentences.length; i++) {
+    const at = step.indexOf(sentences[i], offset);
+    if (main.index >= at && main.index < at + sentences[i].length) {
+      si = i;
+      offset = at;
+      break;
+    }
+    offset = at + sentences[i].length;
+  }
   const sentence = sentences[si] ?? step;
-  const m = sentence.match(re);
-  if (!m || m.index == null) return fallback;
+  const m = { index: main.index - offset, 0: step.slice(main.index, main.index + main.length) };
 
   // 1. Was direkt nach der Zeit steht ("8 Minuten stocken lassen")
   let words = sentence

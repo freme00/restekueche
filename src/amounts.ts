@@ -26,6 +26,10 @@ const UNIT_RE: [RegExp, string, number][] = [
   [/^handvoll$/, 'Handvoll', 1],
   [/^(?:glas|gläser)$/, 'Glas', 1],
   [/^becher$/, 'Becher', 1],
+  [/^zehen?$/, 'Zehe', 1],
+  [/^tassen?$/, 'Tasse', 1],
+  [/^(?:tüten?|beutel)$/, 'Packung', 1],
+  [/^(?:kopf|köpfe)$/, 'Stück', 1],
   [/^el$/, 'EL', 1],
   [/^tl$/, 'TL', 1],
 ];
@@ -48,9 +52,37 @@ function parseNumber(s: string): number | null {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 
+const NUM = String.raw`\d+(?:[.,]\d+)?`;
+const UNIT_WORDS = 'kg|kilo|g|gr|gramm|l|liter|ml|stück|stk|dosen?|packung(?:en)?|pck|päckchen|bund|scheiben?|handvoll|glas|gläser|becher|el|tl|zehen?|tassen?|tüten?|beutel';
+const TRAILING = new RegExp(String.raw`^(\D.*?)\s*[,(:]?\s*(${NUM})\s*(${UNIT_WORDS})?\.?\s*\)?$`, 'i');
+
+/**
+ * Bringt Eingaben in die übliche Form „Menge Einheit Zutat“:
+ * „Eier (3)“ → „3 Eier“, „Feta 200g“ → „200 g Feta“, „ca. 200 g Reis“ → „200 g Reis“,
+ * „2-3 Karotten“ → „3 Karotten“, „3x Eier“ → „3 Eier“.
+ */
+export function tidyEntry(item: string): string {
+  let t = item.trim().replace(/\s+/g, ' ');
+  t = t.replace(/^(?:ca\.?|circa|etwa|ungefähr|rund)\s+(?=\d|[½¼¾])/i, '');
+  t = t.replace(new RegExp(String.raw`^${NUM}\s*(?:-|–|bis)\s*(${NUM})(?=\s|[a-zA-Z])`), '$1');
+  t = t.replace(/^(\d+)\s*x\s+/i, '$1 ');
+  const m = t.match(TRAILING);
+  if (m) t = `${m[2]}${m[3] ? ' ' + m[3] : ''} ${m[1].replace(/[,(:]$/, '').trim()}`;
+  return t;
+}
+
+/** Ungefähre Angaben ohne Zahl: „ein paar Tomaten“, „Rest Feta“, „etwas Sahne“. */
+const VAGUE = /^(?:ein paar|paar|einige|etwas|ein bisschen|bisschen|ein wenig|wenig|viel|ein rest|reste?)\s+/i;
+
+/** Zutat ohne ungefähre Vorsilbe, sobald eine echte Menge dazukommt: „ein paar Tomaten“ → „Tomaten“. */
+export function plainName(name: string): string {
+  return name.replace(VAGUE, '').trim() || name;
+}
+
 /** „200g Feta“ → { n: 200, unit: 'g', name: 'Feta' }; „Feta“ → { n: null, … } */
 export function splitAmount(item: string): Amount {
-  const t = item.trim().replace(/\s+/g, ' ');
+  const t = tidyEntry(item);
+  if (VAGUE.test(t)) return { n: null, unit: '', name: t };
   // Zahl (auch „1½“, „0,5“, „1/2“), direkt gefolgt von Einheit oder Leerzeichen
   let m = t.match(/^(\d*[½¼¾]|\d+(?:[.,]\d+)?|\d+\/\d+)\s*([a-zA-ZäöüÄÖÜß]+\.?)?\s+(.+)$/);
   let n: number | null = null;
@@ -65,9 +97,15 @@ export function splitAmount(item: string): Amount {
     unitWord = m[2];
     rest = m[3];
   } else {
-    const w = t.match(/^(\S+)\s+(.+)$/);
+    const half = t.match(/^(?:eine?[nr]?\s+)(halbe[rsn]?)\s+(.+)$/i);
+    const w = half ? [t, half[1], half[2]] : t.match(/^(\S+)\s+(.+)$/);
     const v = w ? WORD_NUM[w[1].toLowerCase()] : undefined;
-    if (w && v != null) {
+    // „Dose Mais“, „Bund Petersilie“: eine Einheit ohne Zahl meint eine davon
+    if (w && v == null && /^(?:dose|packung|bund|scheibe|handvoll|glas|becher|zehe|tasse|tüte|beutel)$/i.test(w[1])) {
+      n = 1;
+      unitWord = w[1];
+      rest = w[2];
+    } else if (w && v != null) {
       n = v;
       rest = w[2];
       // „eine Dose Mais“
@@ -118,6 +156,8 @@ function unitWord(unit: string, n: number): string {
   if (unit === 'Packung') return many ? 'Packungen' : 'Packung';
   if (unit === 'Scheiben') return n === 1 ? 'Scheibe' : 'Scheiben';
   if (unit === 'Glas') return many ? 'Gläser' : 'Glas';
+  if (unit === 'Zehe') return many ? 'Zehen' : 'Zehe';
+  if (unit === 'Tasse') return many ? 'Tassen' : 'Tasse';
   return unit;
 }
 
@@ -132,10 +172,14 @@ export function joinAmount(a: Amount): string {
 
 // Was man von einer Zutat üblicherweise zählt, wiegt oder abmisst.
 const UNIT_GUESS: [RegExp, string][] = [
+  // zuerst, was sonst an einem Teilwort hängen bliebe („Olivenöl“, „Kräuterbutter“, „Paprikapulver“)
+  [/öl$|essig|sauce|soße|sosse/, 'ml'],
+  [/pulver|flocken|mus$|gewürz|butter|käse|quark|schmand|trauben|grüne bohnen|kaffeebohnen/, 'g'],
+  [/maiskolben|brötchen|semmel/, 'Stück'],
   [/kichererbse|bohne|mais|thunfisch|dosentomate|tomatenmark|passata|kokosmilch/, 'Dose'],
-  [/milch|sahne|brühe|saft|wein|creme|crème/, 'ml'],
+  [/milch|sahne|brühe|saft|(?:^|\s|rot|weiß)wein/, 'ml'],
   [/petersilie|schnittlauch|dill|koriander|basilikum|minze|frühlingszwiebel|radieschen/, 'Bund'],
-  [/brot|toast|schinken|salami|käsescheibe/, 'Scheiben'],
+  [/brot|toast|schinken|salami/, 'Scheiben'],
   [/spinat|rucola|salat|nüsse|beeren|kräuter|oliven/, 'Handvoll'],
   [/^(?:ei|eier)$|tomate|zwiebel|paprika|zucchini|karotte|möhre|kartoffel|apfel|äpfel|banane|zitrone|limette|gurke|aubergine|avocado|tortilla|wrap|knoblauch|lauch|brokkoli|blumenkohl|kürbis|süßkartoffel|würstchen|birne|pfirsich|mango|chili|ingwer/, 'Stück'],
 ];
@@ -179,7 +223,7 @@ export function convertAmount(n: number | null, from: string, to: string): numbe
 // Ungefähr, wie viel eine Person von einer Hauptzutat braucht.
 // Nur für die eingebaute Rezeptsammlung; die KI liest die Mengen selbst.
 const PER_PERSON: Record<string, Partial<Record<string, number>>> = {
-  ei: { Stück: 2 },
+  ei: { Stück: 1 },
   reis: { g: 75, Packung: 0.5 },
   nudeln: { g: 110, Packung: 0.2 },
   kartoffel: { g: 250, Stück: 2.5 },
