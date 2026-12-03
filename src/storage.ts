@@ -7,6 +7,16 @@ import { CuisineKey } from './recipes';
 const STATE_KEY = 'restekueche.state.v1';
 const API_KEY = 'restekueche.anthropicKey';
 
+/** Ein Rest, der schon öfter im Körbchen lag (für die Schnellauswahl). */
+export interface UsualItem {
+  name: string;
+  count: number;
+  /** Zeitstempel der letzten Verwendung */
+  last: number;
+  /** zuletzt gewählte Einheit, z. B. „g“ */
+  unit?: string;
+}
+
 export interface SavedState {
   pantry: string[];
   cuisine: CuisineKey;
@@ -16,6 +26,8 @@ export interface SavedState {
   basics?: string[];
   /** vorhandene Küchenhelfer; fehlt in alten Speicherständen */
   tools?: string[];
+  /** was typischerweise als Rest da ist, nach Zutat (normalisiert) */
+  usual?: Record<string, UsualItem>;
   /** zuletzt offener Schritt und Vorschläge, damit Neuladen nichts verliert */
   step?: number;
   results?: unknown[];

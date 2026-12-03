@@ -1,3 +1,5 @@
+import { servesFor, splitAmount } from './amounts.ts';
+
 // Gemeinsame Typen, Küchenrichtungen und die eingebaute Rezeptsammlung
 // (Fallback, wenn keine KI verfügbar ist oder kein API-Schlüssel hinterlegt ist).
 
@@ -199,7 +201,7 @@ export function normalize(item: string): string {
   w = w.replace(/[,(]?\s*\d+([.,/]\d+)?\s*(stück|stk|g|gr|kg|ml|l)?\.?\)?$/, '').trim();
   // Menge + optionale Einheit vorne; Einheit nur als ganzes Wort
   w = w
-    .replace(/^(?:\d+(?:[.,/]\d+)?|[½¼¾])\s*(?:x\s+)?(?:(?:g|gr|kg|ml|l|liter|stk|stück|dosen?|gläser|glas|packung(?:en)?|pck|bund|el|tl|becher|scheiben?|handvoll)\.?(?=\s|$))?\s*/, '')
+    .replace(/^(?:\d*[½¼¾]|\d+(?:[.,/]\d+)?)\s*(?:x\s+)?(?:(?:g|gr|kg|ml|l|liter|stk|stück|dosen?|gläser|glas|packung(?:en)?|pck|bund|el|tl|becher|scheiben?|handvoll|päckchen)\.?(?=\s|$))?\s*/, '')
     .trim();
   for (let i = 0; i < 2; i++) w = w.replace(NUMBER_WORDS, '').trim();
   return ALIAS[w] ?? w;
@@ -261,8 +263,27 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       ];
       const missingBasics = r.basics.filter((b) => !inPantry(b.toLowerCase()) && !inBasics(b.toLowerCase()));
       const covered = r.required.length - missing.length;
-      const score = covered / r.required.length + used.length * 0.1 - missingBasics.length * 0.2;
-      return { r, used, fromBasics, missing: [...missing, ...missingBasics], score };
+      // Mengen: Reicht eine Hauptzutat kaum, rutscht das Rezept nach hinten;
+      // ist von einer Hauptzutat reichlich da, rückt es nach vorn.
+      const persons = opts.persons ?? 2;
+      let short: { entry: string; serves: number } | null = null;
+      let plenty = 0;
+      for (const x of r.required) {
+        const entry = pantry.find((p) => hasIngredient([p], x));
+        if (!entry) continue;
+        const serves = servesFor(x, splitAmount(entry));
+        if (serves == null) continue;
+        if (serves < persons * 0.75 && (!short || serves < short.serves)) short = { entry, serves };
+        if (serves >= persons * 1.5) plenty++;
+      }
+      const amountScore = (short ? -0.6 * (1 - short.serves / persons) : 0) + plenty * 0.15;
+      const score = covered / r.required.length + used.length * 0.1 - missingBasics.length * 0.2 + amountScore;
+      // in der Zutatenliste die eingetragene Menge zeigen („3 Eier“ statt „Ei“)
+      const usedText = used.map((x) => {
+        const entry = pantry.find((p) => hasIngredient([p], x));
+        return entry && splitAmount(entry).n != null ? cap(entry) : cap(x);
+      });
+      return { r, used, usedText, fromBasics, missing: [...missing, ...missingBasics], score, short, persons };
     })
     // Mindestens eine Pflichtzutat muss da sein und mindestens ein Rest muss verwendet werden
     .filter((x) => x.missing.length <= 1 && x.used.length > 0 && x.r.required.some((q) => hasIngredient([...pantry, ...opts.basics], q)))
@@ -270,13 +291,16 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
     // Wenn es genug gute Treffer gibt, keine schwachen zeigen, die nur einen Rest nutzen und trotzdem etwas brauchen
     .filter((x, _, all) => all.filter((y) => !y.missing.length).length < 2 || !(x.missing.length && x.used.length <= 1))
     .slice(0, opts.limit ?? 6)
-    .map(({ r, used, fromBasics, missing }) => ({
+    .map(({ r, usedText, fromBasics, missing, short, persons }) => ({
       name: r.name,
       cuisine: cuisineLabel(r.cuisine),
       timeMinutes: r.time,
       portions: opts.persons ? `für ${opts.persons} ${opts.persons === 1 ? 'Person' : 'Personen'}` : '1–2 Portionen',
-      why: missing.length ? `Fast alles da, nur ${cap(missing[0])} fehlt.` : 'Alles Nötige ist da.',
-      used: used.map(cap),
+      why: [
+        missing.length ? `Fast alles da, nur ${cap(missing[0])} fehlt.` : 'Alles Nötige ist da.',
+        short ? `${cap(short.entry)} ${persons === 1 ? 'ist allein etwas wenig' : `ist für ${PERSON_WORD[persons] ?? persons} etwas wenig`}, mit einer Beilage wird es trotzdem satt.` : '',
+      ].filter(Boolean).join(' '),
+      used: usedText,
       missing: missing.map(cap),
       basics: fromBasics,
       steps: r.steps,
@@ -284,6 +308,8 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       source: 'sammlung' as const,
     }));
 }
+
+const PERSON_WORD = ['', 'eine Person', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'];
 
 function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);

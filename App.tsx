@@ -34,7 +34,8 @@ import { PlateIllustration } from './src/Illustration';
 import { EASE, FadeIn, Hov, HoverShift, ND, PopIn, reduceMotion, useHover, usePressScale } from './src/motion';
 import { AiError, suggestWithClaude } from './src/claude';
 import { BASICS, CUISINES, CuisineKey, DEFAULT_TOOLS, distinctDishes, matchLocal, normalize, Suggestion, TOOLS } from './src/recipes';
-import { loadApiKey, loadState, saveApiKey, saveState } from './src/storage';
+import { loadApiKey, loadState, saveApiKey, saveState, type UsualItem } from './src/storage';
+import { amountLabel, convertAmount, guessUnit, joinAmount, splitAmount, stepAmount, UNITS } from './src/amounts';
 import { BTN, C, F, HAIRLINE } from './src/theme';
 
 const TIMES = [
@@ -108,6 +109,8 @@ function Main() {
   const [persons, setPersons] = useState(2);
   const [basics, setBasics] = useState<string[]>(BASICS);
   const [tools, setTools] = useState<string[]>(DEFAULT_TOOLS);
+  const [usual, setUsual] = useState<Record<string, UsualItem>>({});
+  const [editKey, setEditKey] = useState<string | null>(null); // Rest, dessen Menge gerade eingestellt wird
   const [open, setOpen] = useState<number | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -143,6 +146,8 @@ function Main() {
         }
         setBasics(st.basics ?? (st.basicsAvailable === false ? [] : BASICS));
         if (st.tools) setTools(st.tools);
+        // ältere Speicherstände: das aktuelle Körbchen als erste Erinnerung übernehmen
+        setUsual(st.usual ?? Object.fromEntries(st.pantry.map((x) => [normalize(x), { name: splitAmount(x).name, count: 1, last: Date.now() }])));
       }
       setApiKey(k);
       setLoaded(true);
@@ -150,8 +155,8 @@ function Main() {
   }, []);
 
   useEffect(() => {
-    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics, tools, persons, step: busy ? 2 : step, results: results ?? undefined, note });
-  }, [loaded, pantry, cuisine, maxMinutes, basics, tools, persons, step, results, note, busy]);
+    if (loaded) saveState({ pantry, cuisine, maxMinutes, basics, tools, persons, usual, step: busy ? 2 : step, results: results ?? undefined, note });
+  }, [loaded, pantry, cuisine, maxMinutes, basics, tools, persons, usual, step, results, note, busy]);
 
   // Seitenwechsel: vorwärts gleitet die neue Seite von rechts herein, zurück von links.
   const slide = useRef(new Animated.Value(0)).current;
@@ -222,12 +227,19 @@ function Main() {
     setTimeout(scrollToInput, 50);
     const next = [...pantry];
     const dups: string[] = [];
+    const added: string[] = [];
     for (const x of parts) {
-      const have = next.find((y) => normalize(y) === normalize(x));
-      if (have) dups.push(have);
-      else next.push(x);
+      const i = next.findIndex((y) => normalize(y) === normalize(x));
+      // schon da: mit neuer Menge wird nur die Menge ersetzt
+      if (i >= 0 && splitAmount(x).n != null && next[i] !== x) next[i] = x;
+      else if (i >= 0) dups.push(next[i]);
+      else {
+        next.push(x);
+        added.push(x);
+      }
     }
     setPantry(next);
+    remember(added);
     if (dups.length) {
       setFlash(dups);
       setTimeout(() => setFlash([]), 1600);
@@ -235,10 +247,43 @@ function Main() {
     return next;
   }
 
+  /** Merkt sich, was oft als Rest da ist, für die Schnellauswahl. */
+  function remember(items: string[]) {
+    if (!items.length) return;
+    setUsual((u) => {
+      const next = { ...u };
+      for (const x of items) {
+        const a = splitAmount(x);
+        const key = normalize(x);
+        if (!key) continue;
+        const old = next[key];
+        next[key] = { name: old?.name ?? a.name, count: (old?.count ?? 0) + 1, last: Date.now(), unit: a.n != null ? a.unit : old?.unit };
+      }
+      return next;
+    });
+  }
+
+  /** Antippen in der Schnellauswahl: in den Korb legen und gleich nach der Menge fragen. */
+  function addUsual(key: string) {
+    const u = usual[key];
+    if (!u || pantry.some((y) => normalize(y) === key)) return;
+    setHint(false);
+    setPantry([...pantry, u.name]);
+    remember([u.name]);
+    setEditKey(key);
+  }
+
+  function setAmount(key: string, entry: string) {
+    setPantry((list) => list.map((y) => (normalize(y) === key ? entry : y)));
+    const a = splitAmount(entry);
+    if (a.n != null) setUsual((u) => (u[key] ? { ...u, [key]: { ...u[key], unit: a.unit } } : u));
+  }
+
   function clearAll() {
     const doClear = () => {
       offerUndo(pantry, null);
       setPantry([]);
+      setEditKey(null);
       setFlash([]);
       setResults(null);
     };
@@ -434,23 +479,50 @@ function Main() {
                 </View>
                 <View style={[s.chips, wide && { justifyContent: 'flex-start' }]}>
                   {pantry.length === 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, hint && { color: C.red }]}>{hint ? 'Ohne Reste keine Resteküche. Trag erst einen ein.' : 'Dein Körbchen ist noch leer.'}</Text>}
-                  {pantry.map((x, i) => (
-                    <PopIn key={x} style={{ maxWidth: '100%' }}>
-                      <Hov
-                        style={[s.chip, flash.includes(x) && s.chipFlash]}
-                        onPress={() => {
-                          offerUndo(pantry, x);
-                          setPantry(pantry.filter((_, j) => j !== i));
-                        }}
-                        accessibilityLabel={`${x} entfernen`}
-                        hoverStyle={{ backgroundColor: '#EDA08F' }}
-                      >
-                        <Text style={[s.chipText, flash.includes(x) && { color: C.paper }]}>{x}</Text>
-                        <Text style={s.chipX}>×</Text>
-                      </Hov>
-                    </PopIn>
-                  ))}
+                  {pantry.map((x, i) => {
+                    const key = normalize(x);
+                    const a = splitAmount(x);
+                    const on = editKey === key;
+                    return (
+                      <PopIn key={key} style={{ maxWidth: '100%' }}>
+                        <View style={[s.chip, flash.includes(x) && s.chipFlash, on && s.chipEditing]}>
+                          <Hov
+                            style={s.chipBody}
+                            onPress={() => setEditKey(on ? null : key)}
+                            accessibilityLabel={a.n != null ? `${a.name}, ${amountLabel(a)}. Menge ändern` : `Menge für ${a.name} angeben`}
+                            accessibilityState={{ expanded: on }}
+                            hoverStyle={{ opacity: 0.75 }}
+                          >
+                            <Text style={[s.chipText, flash.includes(x) && { color: C.paper }]} numberOfLines={1}>{a.name}</Text>
+                            <View style={[s.qty, a.n == null && s.qtyEmpty]}>
+                              <Text style={[s.qtyText, a.n == null && s.qtyTextEmpty]}>{a.n != null ? amountLabel(a) : 'Menge?'}</Text>
+                            </View>
+                          </Hov>
+                          <Hov
+                            style={s.chipXBtn}
+                            onPress={() => {
+                              offerUndo(pantry, a.name);
+                              if (on) setEditKey(null);
+                              setPantry(pantry.filter((_, j) => j !== i));
+                            }}
+                            accessibilityLabel={`${a.name} entfernen`}
+                            hitSlop={6}
+                            hoverStyle={{ backgroundColor: '#EDA08F' }}
+                          >
+                            <Text style={s.chipX}>×</Text>
+                          </Hov>
+                        </View>
+                      </PopIn>
+                    );
+                  })}
                 </View>
+                {(() => {
+                  const entry = editKey ? pantry.find((y) => normalize(y) === editKey) : undefined;
+                  return entry ? (
+                    <AmountEditor key={editKey!} entry={entry} lastUnit={usual[editKey!]?.unit} onChange={(e) => setAmount(editKey!, e)} onDone={() => setEditKey(null)} wide={wide} />
+                  ) : null;
+                })()}
+                <UsualChips usual={usual} pantry={pantry} onAdd={addUsual} onForget={(k) => setUsual((u) => { const n = { ...u }; delete n[k]; return n; })} wide={wide} />
                 {flash.length > 0 && <Text style={[s.empty, wide && { textAlign: 'left' }, { color: C.red }]}>Schon im Körbchen: {flash.join(', ')}.</Text>}
                 {!!undo && (removed != null || pantry.length === 0) && (
                   <Pressable
@@ -1023,6 +1095,99 @@ function Tools({ items, onChange }: { items: string[]; onChange: (x: string[]) =
   );
 }
 
+/**
+ * Menge zu einem Rest: − und + springen in sinnvollen Stufen (25 g, 50 g, 100 g … oder ½, 1, 2 Stück),
+ * darunter die Einheiten zum Antippen. Jede Änderung landet sofort im Körbchen.
+ */
+function AmountEditor({ entry, lastUnit, onChange, onDone, wide }: { entry: string; lastUnit?: string; onChange: (e: string) => void; onDone: () => void; wide: boolean }) {
+  const a = splitAmount(entry);
+  const [unit, setUnit] = useState(a.n != null ? a.unit : lastUnit ?? guessUnit(a.name));
+  const shown = a.n != null ? a.unit : unit;
+  const units: string[] = (UNITS as readonly string[]).includes(shown) ? [...UNITS] : [...UNITS, shown];
+  const set = (n: number | null, u = shown) => onChange(joinAmount({ n, unit: u, name: a.name }));
+  return (
+    <FadeIn dy={6} style={[s.amtBox, wide && { alignSelf: 'stretch' }]}>
+      <View style={s.amtHead}>
+        <Text style={s.amtTitle} numberOfLines={1}>Wie viel {a.name}?</Text>
+        <Pressable onPress={onDone} hitSlop={8} accessibilityRole="button">
+          <Text style={s.toolsLink}>fertig</Text>
+        </Pressable>
+      </View>
+      <View style={s.amtRow}>
+        <Hov hoverStyle={s.roundHover} style={s.stepper} onPress={() => set(stepAmount(a.n, shown, -1))} accessibilityLabel={`Weniger ${a.name}`} hitSlop={6}>
+          <Text style={s.stepperText}>−</Text>
+        </Hov>
+        <Pressable onPress={() => a.n == null && set(stepAmount(null, shown, 1))} style={s.amtValueBox} accessibilityLiveRegion="polite">
+          <Text style={[s.amtValue, a.n == null && { color: C.mut }]} numberOfLines={1}>
+            {a.n != null ? amountLabel(a) : 'ein Rest'}
+          </Text>
+        </Pressable>
+        <Hov hoverStyle={s.roundHover} style={s.stepper} onPress={() => set(stepAmount(a.n, shown, 1))} accessibilityLabel={`Mehr ${a.name}`} hitSlop={6}>
+          <Text style={s.stepperText}>+</Text>
+        </Hov>
+      </View>
+      <View style={[s.toolChips, { justifyContent: 'center' }]}>
+        {units.map((u) => {
+          const on = u === shown;
+          return (
+            <Hov key={u} style={[s.toolChip, s.unitChip, on && s.unitChipOn]} hoverStyle={{ borderColor: C.red }}
+              onPress={() => {
+                setUnit(u);
+                if (a.n != null) set(convertAmount(a.n, a.unit, u), u);
+              }}
+              accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={u}>
+              <Text style={[s.toolChipText, on && { color: C.paper }]}>{u}</Text>
+            </Hov>
+          );
+        })}
+      </View>
+      {a.n != null && (
+        <Pressable onPress={() => set(null)} hitSlop={8} style={{ alignSelf: 'center', marginTop: 6 }}>
+          <Text style={[s.toolsLink, { color: C.mut }]}>ohne Menge, nur ein Rest</Text>
+        </Pressable>
+      )}
+    </FadeIn>
+  );
+}
+
+/**
+ * Was schon öfter im Körbchen lag, zum schnellen Antippen (wie die Küchenhelfer).
+ * „aufräumen“ zeigt ein × an jedem Kärtchen, damit man Einträge vergessen kann.
+ */
+function UsualChips({ usual, pantry, onAdd, onForget, wide }: { usual: Record<string, UsualItem>; pantry: string[]; onAdd: (key: string) => void; onForget: (key: string) => void; wide: boolean }) {
+  const [tidy, setTidy] = useState(false);
+  const inBasket = new Set(pantry.map(normalize));
+  const list = Object.entries(usual)
+    .filter(([k]) => !inBasket.has(k))
+    .sort(([, a], [, b]) => b.count - a.count || b.last - a.last)
+    .slice(0, 12);
+  if (!list.length) return null;
+  return (
+    <View style={[s.usual, !wide && { alignItems: 'center' }]}>
+      <View style={[s.toolsHead, { minHeight: 32 }]}>
+        <Text style={[s.toolsLine, { flex: 0, flexShrink: 1 }]}>
+          <Text style={s.toolsLabel}>{tidy ? 'Antippen zum Vergessen' : 'Oft im Körbchen'}</Text>
+        </Text>
+        <Pressable onPress={() => setTidy((t) => !t)} hitSlop={8} accessibilityRole="button">
+          <Text style={[s.toolsLink, { color: C.mut }]}>{tidy ? 'fertig' : 'aufräumen'}</Text>
+        </Pressable>
+      </View>
+      <View style={[s.toolChips, !wide && { justifyContent: 'center' }]}>
+        {list.map(([k, u]) => (
+          <Hov key={k} style={[s.toolChip, tidy && { borderStyle: 'dashed' }]} hoverStyle={{ borderColor: C.red }}
+            onPress={() => (tidy ? onForget(k) : onAdd(k))}
+            accessibilityLabel={tidy ? `${u.name} vergessen` : `${u.name} ins Körbchen`}>
+            <Text style={s.toolChipText}>
+              <Text style={{ color: C.red }}>{tidy ? '× ' : '+ '}</Text>
+              {u.name}
+            </Text>
+          </Hov>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Basics({ items, onChange }: { items: string[]; onChange: (x: string[]) => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -1555,8 +1720,26 @@ const s = StyleSheet.create({
     gap: 6,
     minHeight: 44,
     backgroundColor: C.pink,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   chipFlash: { backgroundColor: C.red },
+  chipEditing: { borderColor: C.red },
+  chipBody: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minHeight: 30 },
+  chipXBtn: { width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
+  qty: { borderRadius: 999, backgroundColor: C.paper, paddingHorizontal: 8, paddingVertical: 2 },
+  qtyEmpty: { backgroundColor: 'transparent', borderWidth: HAIRLINE, borderColor: C.red, borderStyle: 'dashed' },
+  qtyText: { fontFamily: F.semibold, fontSize: 12, color: C.red },
+  qtyTextEmpty: { fontFamily: F.italic, color: C.red, opacity: 0.8 },
+  amtBox: { marginTop: 12, borderWidth: HAIRLINE, borderColor: C.red, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: C.paper },
+  amtHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  amtTitle: { flex: 1, fontFamily: F.display, fontSize: 22, lineHeight: 25, color: C.ink, paddingTop: 2 },
+  amtRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginVertical: 8 },
+  amtValueBox: { minWidth: 120, alignItems: 'center' },
+  amtValue: { fontFamily: F.display, fontSize: 34, lineHeight: 38, color: C.red, paddingTop: 4 },
+  unitChip: { minHeight: 34, paddingHorizontal: 10 },
+  unitChipOn: { backgroundColor: C.red, borderColor: C.red },
+  usual: { marginTop: 14 },
   chipText: { fontFamily: F.body, fontSize: 15, color: C.ink, flexShrink: 1 },
   chipX: { fontSize: 17, color: C.red },
   emptyTitle: { fontFamily: F.display, fontSize: 30, lineHeight: 32, color: C.red, textAlign: 'center', paddingTop: 4 },
