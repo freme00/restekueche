@@ -56,3 +56,9 @@ test('Mengen verschieben die Rezeptvorschläge', () => {
   assert.ok(p.why.includes('etwas wenig'), p.why);
   assert.ok(p.used.includes('1 Ei'), p.used.join());
 });
+
+test('Zahl ohne Einheit bekommt die passende Einheit', () => {
+  assert.deepEqual(splitAmount('200 Feta'), { n: 200, unit: 'g', name: 'Feta' });
+  assert.deepEqual(splitAmount('500 Milch'), { n: 500, unit: 'ml', name: 'Milch' });
+  assert.deepEqual(splitAmount('2 Paprika'), { n: 2, unit: 'Stück', name: 'Paprika' });
+});

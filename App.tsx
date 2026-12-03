@@ -1096,55 +1096,63 @@ function Tools({ items, onChange }: { items: string[]; onChange: (x: string[]) =
 }
 
 /**
- * Menge zu einem Rest: − und + springen in sinnvollen Stufen (25 g, 50 g, 100 g … oder ½, 1, 2 Stück),
- * darunter die Einheiten zum Antippen. Jede Änderung landet sofort im Körbchen.
+ * Menge zu einem Rest, kompakt in einer Zeile: − 200 g +. Die passende Einheit ist schon gewählt
+ * (Eier in Stück, Hack in g, Milch in ml); nur wer sie ändern will, klappt die Einheiten auf.
  */
 function AmountEditor({ entry, lastUnit, onChange, onDone, wide }: { entry: string; lastUnit?: string; onChange: (e: string) => void; onDone: () => void; wide: boolean }) {
   const a = splitAmount(entry);
-  const [unit, setUnit] = useState(a.n != null ? a.unit : lastUnit ?? guessUnit(a.name));
-  const shown = a.n != null ? a.unit : unit;
-  const units: string[] = (UNITS as readonly string[]).includes(shown) ? [...UNITS] : [...UNITS, shown];
-  const set = (n: number | null, u = shown) => onChange(joinAmount({ n, unit: u, name: a.name }));
+  const unit = a.n != null ? a.unit : lastUnit ?? guessUnit(a.name);
+  const [units, setUnits] = useState(false);
+  const set = (n: number | null, u = unit) => onChange(joinAmount({ n, unit: u, name: a.name }));
+  // ohne Menge geöffnet: gleich einen üblichen Wert in der passenden Einheit eintragen
+  useEffect(() => {
+    if (a.n == null) set(stepAmount(null, unit, 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const list: string[] = (UNITS as readonly string[]).includes(unit) ? [...UNITS] : [...UNITS, unit];
   return (
-    <FadeIn dy={6} style={[s.amtBox, wide && { alignSelf: 'stretch' }]}>
-      <View style={s.amtHead}>
-        <Text style={s.amtTitle} numberOfLines={1}>Wie viel {a.name}?</Text>
-        <Pressable onPress={onDone} hitSlop={8} accessibilityRole="button">
+    <FadeIn dy={4} style={[s.amtBox, !wide && { alignSelf: 'center' }]}>
+      <View style={s.amtRow}>
+        <Hov hoverStyle={s.roundHover} style={s.amtStep} onPress={() => set(stepAmount(a.n, unit, -1))} accessibilityLabel={`Weniger ${a.name}`} hitSlop={6}>
+          <Text style={s.stepperText}>−</Text>
+        </Hov>
+        <Pressable onPress={() => setUnits((x) => !x)} style={s.amtValueBox} accessibilityRole="button" accessibilityLabel={`${a.name}: ${a.n != null ? amountLabel(a) : 'ein Rest'}. Einheit ändern`} accessibilityState={{ expanded: units }} accessibilityLiveRegion="polite">
+          <Text style={s.amtValue} numberOfLines={1}>
+            {a.n != null ? amountLabel(a) : 'ein Rest'}
+          </Text>
+          <Text style={s.amtCaret}>{units ? '▴' : '▾'}</Text>
+        </Pressable>
+        <Hov hoverStyle={s.roundHover} style={s.amtStep} onPress={() => set(stepAmount(a.n, unit, 1))} accessibilityLabel={`Mehr ${a.name}`} hitSlop={6}>
+          <Text style={s.stepperText}>+</Text>
+        </Hov>
+        <Pressable onPress={onDone} hitSlop={8} accessibilityRole="button" accessibilityLabel="Menge fertig" style={{ marginLeft: 4 }}>
           <Text style={s.toolsLink}>fertig</Text>
         </Pressable>
       </View>
-      <View style={s.amtRow}>
-        <Hov hoverStyle={s.roundHover} style={s.stepper} onPress={() => set(stepAmount(a.n, shown, -1))} accessibilityLabel={`Weniger ${a.name}`} hitSlop={6}>
-          <Text style={s.stepperText}>−</Text>
-        </Hov>
-        <Pressable onPress={() => a.n == null && set(stepAmount(null, shown, 1))} style={s.amtValueBox} accessibilityLiveRegion="polite">
-          <Text style={[s.amtValue, a.n == null && { color: C.mut }]} numberOfLines={1}>
-            {a.n != null ? amountLabel(a) : 'ein Rest'}
-          </Text>
-        </Pressable>
-        <Hov hoverStyle={s.roundHover} style={s.stepper} onPress={() => set(stepAmount(a.n, shown, 1))} accessibilityLabel={`Mehr ${a.name}`} hitSlop={6}>
-          <Text style={s.stepperText}>+</Text>
-        </Hov>
-      </View>
-      <View style={[s.toolChips, { justifyContent: 'center' }]}>
-        {units.map((u) => {
-          const on = u === shown;
-          return (
-            <Hov key={u} style={[s.toolChip, s.unitChip, on && s.unitChipOn]} hoverStyle={{ borderColor: C.red }}
-              onPress={() => {
-                setUnit(u);
-                if (a.n != null) set(convertAmount(a.n, a.unit, u), u);
-              }}
-              accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={u}>
-              <Text style={[s.toolChipText, on && { color: C.paper }]}>{u}</Text>
-            </Hov>
-          );
-        })}
-      </View>
-      {a.n != null && (
-        <Pressable onPress={() => set(null)} hitSlop={8} style={{ alignSelf: 'center', marginTop: 6 }}>
-          <Text style={[s.toolsLink, { color: C.mut }]}>ohne Menge, nur ein Rest</Text>
-        </Pressable>
+      {units && (
+        <View style={[s.toolChips, { justifyContent: 'center', marginTop: 4 }]}>
+          {list.map((u) => {
+            const on = a.n != null && u === unit;
+            return (
+              <Hov key={u} style={[s.toolChip, s.unitChip, on && s.unitChipOn]} hoverStyle={{ borderColor: C.red }}
+                onPress={() => {
+                  set(convertAmount(a.n, unit, u), u);
+                  setUnits(false);
+                }}
+                accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={u}>
+                <Text style={[s.toolChipText, on && { color: C.paper }]}>{u}</Text>
+              </Hov>
+            );
+          })}
+          <Hov style={[s.toolChip, s.unitChip, a.n == null && s.unitChipOn]} hoverStyle={{ borderColor: C.red }}
+            onPress={() => {
+              set(null);
+              setUnits(false);
+            }}
+            accessibilityRole="radio" accessibilityState={{ checked: a.n == null }}>
+            <Text style={[s.toolChipText, a.n == null && { color: C.paper }]}>nur ein Rest</Text>
+          </Hov>
+        </View>
       )}
     </FadeIn>
   );
@@ -1731,12 +1739,12 @@ const s = StyleSheet.create({
   qtyEmpty: { backgroundColor: 'transparent', borderWidth: HAIRLINE, borderColor: C.red, borderStyle: 'dashed' },
   qtyText: { fontFamily: F.semibold, fontSize: 12, color: C.red },
   qtyTextEmpty: { fontFamily: F.italic, color: C.red, opacity: 0.8 },
-  amtBox: { marginTop: 12, borderWidth: HAIRLINE, borderColor: C.red, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: C.paper },
-  amtHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  amtTitle: { flex: 1, fontFamily: F.display, fontSize: 22, lineHeight: 25, color: C.ink, paddingTop: 2 },
-  amtRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginVertical: 8 },
-  amtValueBox: { minWidth: 120, alignItems: 'center' },
-  amtValue: { fontFamily: F.display, fontSize: 34, lineHeight: 38, color: C.red, paddingTop: 4 },
+  amtBox: { marginTop: 8, borderWidth: HAIRLINE, borderColor: C.red, borderRadius: 24, paddingVertical: 4, paddingHorizontal: 6, backgroundColor: C.paper, maxWidth: 420 },
+  amtRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  amtStep: { width: 40, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  amtValueBox: { minWidth: 104, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6 },
+  amtValue: { fontFamily: F.display, fontSize: 26, lineHeight: 30, color: C.red, paddingTop: 3 },
+  amtCaret: { fontSize: 11, color: C.red, opacity: 0.7 },
   unitChip: { minHeight: 34, paddingHorizontal: 10 },
   unitChipOn: { backgroundColor: C.red, borderColor: C.red },
   usual: { marginTop: 14 },

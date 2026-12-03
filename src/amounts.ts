@@ -85,7 +85,9 @@ export function splitAmount(item: string): Amount {
     // unbekanntes Wort gehört zur Zutat („2 große Zwiebeln“)
     return { n, unit: 'Stück', name: `${unitWord} ${rest}` };
   }
-  return { n, unit: 'Stück', name: rest };
+  // „200 Feta“ meint Gramm, „3 Eier“ Stück
+  const guess = guessUnit(rest);
+  return { n, unit: n >= 20 && (guess === 'g' || guess === 'ml') ? guess : 'Stück', name: rest };
 }
 
 function round(n: number) {
