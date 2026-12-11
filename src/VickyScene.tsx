@@ -3,6 +3,8 @@ import { Platform, View } from 'react-native';
 import Svg, { Defs, Ellipse, G, Image as SvgImage, Path, RadialGradient, Stop } from 'react-native-svg';
 import { reduceMotion } from './motion';
 import { CLOUD, HANDMUG, HEAD, PLATE } from './vickyArt';
+import { type Season, SeasonDeco, seasonOf } from './Season';
+import { APPROVED_ART } from './DishArt';
 
 // Startseite: Vicky am Tresen (nach ihrem Bild). Das Bild ist in Ebenen zerlegt:
 // Grundbild, Kopf, Gedankenwolke, Hand mit Becher. Die Ärmel des Trinkarms sind gezeichnet,
@@ -81,7 +83,7 @@ type Tween = { from: number; to: number; start: number; dur: number; fn: (t: num
 type Anim = { sip: number; blink: number; cloud: number; talk: number; steam: number };
 
 /** Vicky am Tresen: trinkt ab und zu einen Schluck, blinzelt, denkt an etwas Schönes (Herz in der Gedankenwolke). */
-export function VickyScene({ width, talking = false }: { width: number; talking?: boolean }) {
+export function VickyScene({ width, talking = false, season = APPROVED_ART ? seasonOf() : null }: { width: number; talking?: boolean; season?: Season | null }) {
   const height = width / VICKY_RATIO;
   const [a, setA] = useState<Anim>({ sip: 0, blink: 0, cloud: 0, talk: 0, steam: 0 });
   const [spot, setSpot] = useState(0);
@@ -219,6 +221,7 @@ export function VickyScene({ width, talking = false }: { width: number; talking?
           </RadialGradient>
         </Defs>
         <SvgImage href={PLATE} x={VB.x} y={VB.y} width={VB.w} height={VB.h} preserveAspectRatio="none" />
+        {!!season && <SeasonDeco season={season} />}
         {cloudOp > 0.01 && (
           <G opacity={cloudOp} transform={mirror ? `translate(${2 * 682} 0) scale(-1 1)` : undefined}>
             <G transform={cloudTf}>

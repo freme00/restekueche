@@ -44,3 +44,11 @@ export async function suggestWithClaude(req: AiRequest): Promise<Suggestion[]> {
     throw new AiError('Die Antwort der KI war unvollständig.', 'other');
   }
 }
+
+/** In der iPhone-App (Expo) gibt es das Kühlschrank-Foto noch nicht; es läuft im Artefakt. */
+export async function canSeePhotos(): Promise<boolean> {
+  return false;
+}
+export async function readFridgePhoto(_photo: Blob): Promise<string[]> {
+  throw new AiError('Fotos gehen nur in der Web-Version.', 'other');
+}

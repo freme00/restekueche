@@ -38,10 +38,10 @@ export const canBake = (tools?: string[]) => !tools || tools.some((x) => /ofen|a
 /** Welche Zeichnung zu einem Gericht passt. */
 export type DishKind =
   | 'pfanne' | 'nudeln' | 'schale' | 'topf' | 'fladen' | 'salat' | 'brot' | 'ofen'
-  | 'pfannkuchen' | 'suppe' | 'curry' | 'fruehstueck' | 'fisch' | 'haehnchen' | 'wrap' | 'dip' | 'kartoffel' | 'pizza';
+  | 'pfannkuchen' | 'suppe' | 'curry' | 'fruehstueck' | 'fisch' | 'haehnchen' | 'wrap' | 'dip' | 'kartoffel' | 'pizza' | 'puffer' | 'omelett';
 export const DISH_KINDS: DishKind[] = [
   'pfanne', 'nudeln', 'schale', 'topf', 'fladen', 'salat', 'brot', 'ofen',
-  'pfannkuchen', 'suppe', 'curry', 'fruehstueck', 'fisch', 'haehnchen', 'wrap', 'dip', 'kartoffel', 'pizza',
+  'pfannkuchen', 'suppe', 'curry', 'fruehstueck', 'fisch', 'haehnchen', 'wrap', 'dip', 'kartoffel', 'pizza', 'puffer', 'omelett',
 ];
 
 // Verwandte Zeichnungen, falls zwei Rezepte dieselbe bekämen. Nur was wirklich zum Gericht passt.
@@ -64,6 +64,8 @@ const DISH_ALT: Partial<Record<DishKind, DishKind[]>> = {
   pfannkuchen: ['fruehstueck', 'pfanne'],
   dip: ['brot', 'salat'],
   pizza: ['fladen', 'ofen'],
+  puffer: ['pfanne', 'kartoffel'],
+  omelett: ['pfanne', 'fruehstueck'],
 };
 
 /**
@@ -82,6 +84,8 @@ export function distinctDishes<T extends { dish: DishKind }>(list: T[]): T[] {
 
 // Reihenfolge zählt: Das erste passende Wort gewinnt.
 const DISH_WORDS: [DishKind, RegExp][] = [
+  ['puffer', /puffer|rösti|reibekuchen|latke|fritter|bratling|frikadellchen aus gemüse|pakora|bhaji/],
+  ['omelett', /omelett|omelette|frittata|tortilla de|eierstich|rührei/],
   ['fruehstueck', /porridge|müsli|haferbrei|overnight|granola|joghurt-bowl|frühstück/],
   ['pfannkuchen', /pfannkuchen|pancake|crêpe|crepe|eierkuchen|kaiserschmarrn|waffel|plinse/],
   ['pizza', /pizza|flammkuchen|focaccia/],
@@ -94,7 +98,7 @@ const DISH_WORDS: [DishKind, RegExp][] = [
   ['curry', /curry|\bdah?l\b|korma|masala|tikka/],
   ['suppe', /suppe|brühe|minestrone|ramen-suppe|pho/],
   ['fladen', /quesadilla|tortilla|fladen|taco/],
-  ['kartoffel', /kartoffel|rösti|pommes|bratkartoffel|stampf|püree|gnocchi/],
+  ['kartoffel', /kartoffel|pommes|bratkartoffel|stampf|püree|gnocchi/],
   ['brot', /brot|bruschetta|toast|sandwich|stulle|crostini/],
   ['ofen', /ofen|auflauf|gratin|überbacken|gebacken|blech|quiche|tarte|zwiebelkuchen|gefüllte|hackbraten/],
   ['topf', /eintopf|chili|stew|gulasch|ragout|risotto|topf/],
@@ -368,10 +372,11 @@ const DB: LocalRecipe[] = [
     required: ['reis'], anyOf: ['karotte', 'paprika', 'erbsen', 'mais', 'zwiebel', 'frühlingszwiebel', 'brokkoli', 'zucchini', 'pilze', 'hähnchen', 'ei', 'tofu'],
     optional: ['sojasauce'], basics: ['Öl', 'Salz'],
     steps: [
-      'Reis vom Vortag bereitlegen. Frischen Reis vorher etwa 12 Minuten gar kochen und ausdampfen lassen (pro Person etwa 75 g).',
-      'Gemüse klein würfeln. In einer großen Pfanne in Öl scharf anbraten, Fleisch oder Tofu zuerst und ganz durchbraten.',
-      'Reis dazugeben und 4 Minuten mitbraten, bis er heiß und leicht knusprig ist.',
-      'Mit Sojasauce oder Salz abschmecken.',
+      '{vortag|Reis vom Vortag mit den Fingern auflockern.}{!vortag|Reis etwa 12 Minuten gar kochen und gut ausdampfen lassen (pro Person etwa 75 g).}',
+      'Gemüse klein würfeln. {hähnchen|Hähnchen zuerst in Öl ganz durchbraten und herausnehmen. }{tofu|Tofu zuerst in Öl knusprig braten und herausnehmen. }Das Gemüse in einer großen Pfanne in Öl scharf anbraten.',
+      'Reis dazugeben und 4 bis 5 Minuten mitbraten, bis er durch und durch heiß und leicht knusprig ist.',
+      '{ei|Reis an den Rand schieben, die Eier in die Mitte schlagen, kurz stocken lassen und unterrühren.}',
+      '{sojasauce|Mit Sojasauce abschmecken.}{!sojasauce|Mit Salz und Pfeffer abschmecken.}',
     ],
   },
   {
@@ -391,7 +396,7 @@ const DB: LocalRecipe[] = [
       'Tofu trocken tupfen, würfeln und in etwas Mehl wenden.',
       'In Öl rundum etwa 6 Minuten knusprig braten. Herausnehmen.',
       'Gemüse, falls da, kurz scharf anbraten. Ingwer und Knoblauch dazu, wer hat.',
-      'Tofu wieder dazugeben und mit Sojasauce oder Salz abschmecken. Dazu passt Reis.',
+      'Tofu wieder dazugeben. {sojasauce|Mit Sojasauce abschmecken.}{!sojasauce|Mit Salz abschmecken.} Dazu passt Reis.',
     ],
   },
   {
@@ -595,6 +600,23 @@ export interface MatchOptions {
   limit?: number;
   /** Wunschgericht: sucht nach dem Namen, egal wie viel dafür fehlt */
   wish?: string;
+  /** Reste (wie eingetragen), die bald weg müssen: Rezepte damit rücken nach vorn */
+  soon?: string[];
+  /** Namen aus dem Herz-Kochbuch */
+  loved?: string[];
+  disliked?: string[];
+  /** Stunde 0–23: morgens rückt Frühstück nach vorn, abends nach hinten */
+  hour?: number;
+}
+
+/**
+ * Schritte mit Bedingungen: „{ei|Eier unterrühren.}“ steht nur da, wenn Eier im Körbchen sind,
+ * „{!ei|…}“ nur, wenn keine da sind. So nennt ein Rezept nichts, was gar nicht da ist.
+ */
+export function fillSteps(steps: string[], has: (x: string) => boolean): string[] {
+  return steps
+    .map((st) => st.replace(/\{(!?)([^|{}]+)\|([^{}]*)\}/g, (_, not, what, text) => (has(what.trim()) !== !!not ? text : '')).replace(/\s{2,}/g, ' ').trim())
+    .filter(Boolean);
 }
 
 const WISH_STOP = new Set(['mit', 'und', 'aus', 'von', 'vom', 'ein', 'eine', 'einen', 'etwas', 'der', 'die', 'das', 'dem', 'den', 'auf', 'für', 'ohne', 'oder', 'bitte', 'gern', 'gerne', 'was', 'art']);
@@ -619,7 +641,12 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
   const inBasics = (x: string) => hasIngredient(opts.basics, x);
   /** der Eintrag im Körbchen, der für eine Zutat steht */
   const entryFor = (x: string) => pantry.find((p) => hasIngredient([p], x));
-  return DB.filter((r) => !!wish || opts.cuisine === 'alle' || r.cuisine === opts.cuisine)
+  const soonSet = new Set((opts.soon ?? []).map(normalize));
+  const lovedSet = new Set(opts.loved ?? []);
+  const dislikedSet = new Set(opts.disliked ?? []);
+  const meal = opts.hour == null ? null : opts.hour >= 5 && opts.hour < 11 ? 'morgen' : opts.hour >= 16 ? 'abend' : 'mittag';
+  return DB.filter((r) => !dislikedSet.has(r.name))
+    .filter((r) => !!wish || opts.cuisine === 'alle' || r.cuisine === opts.cuisine)
     .filter((r) => !!wish || !opts.maxMinutes || r.time <= opts.maxMinutes)
     .filter((r) => canBake(opts.tools) || !r.oven)
     .map((r) => {
@@ -652,11 +679,15 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       }
       const amountScore = (short ? -0.6 * (1 - short.serves / persons) : 0) + plenty * 0.15;
       const fit = wish ? wishFit(r, wish) : 0;
-      const score = covered / units + usedEntries.length * 0.1 - missingBasics.length * 0.2 + amountScore + fit * 2;
+      const soonHits = usedEntries.filter((e) => soonSet.has(normalize(e))).length;
+      const kind = dishKind(r.name);
+      const morning = kind === 'fruehstueck' || kind === 'pfannkuchen' || kind === 'omelett';
+      const mealScore = meal === 'morgen' ? (morning ? 0.4 : 0) : meal === 'abend' && kind === 'fruehstueck' ? -0.4 : 0;
+      const score = covered / units + usedEntries.length * 0.1 - missingBasics.length * 0.2 + amountScore + fit * 2 + soonHits * 0.6 + (lovedSet.has(r.name) ? 0.3 : 0) + mealScore;
       // in der Zutatenliste steht der Rest so, wie er eingetragen wurde („3 Eier“, „Cherrytomaten“)
       const usedText = usedEntries.map((e) => cap(splitAmount(e).n != null ? e.trim() : plainName(e.trim())));
       const needsOne = !groupOk && group.length ? [`${r.min && r.min > 1 ? 'mehr ' : ''}Gemüse`] : [];
-      return { r, usedEntries, usedText, fromBasics, missing: [...missing, ...needsOne, ...missingBasics], score, short, fit, groupOk };
+      return { r, usedEntries, usedText, fromBasics, missing: [...missing, ...needsOne, ...missingBasics], score, short, fit, groupOk, soonHits };
     })
     .filter((x) =>
       wish
@@ -673,7 +704,7 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
     // beim Wunsch gehen Treffer im Namen vor; nur wenn es keine gibt, zählt die Hauptzutat
     .filter((x, _, all) => !wish || x.fit === 2 || !all.some((y) => y.fit === 2))
     .slice(0, opts.limit ?? (wish ? 3 : 6))
-    .map(({ r, usedText, fromBasics, missing, short }) => ({
+    .map(({ r, usedText, usedEntries, fromBasics, missing, short }) => ({
       name: r.name,
       cuisine: cuisineLabel(r.cuisine),
       timeMinutes: r.time,
@@ -681,14 +712,23 @@ export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
       why: [
         !missing.length ? 'Alles Nötige ist da.' : missing.length === 1 ? `Fast alles da, nur ${cap(missing[0])} fehlt.` : `Dafür fehlt noch etwas: ${missing.map(cap).join(', ')}.`,
         short ? shortNote(short.entry, persons) : '',
+        leftoverNote(pantry.filter((p) => !usedEntries.includes(p))),
       ].filter(Boolean).join(' '),
       used: usedText,
       missing: missing.map(cap),
       basics: fromBasics,
-      steps: r.steps,
+      steps: fillSteps(r.steps, (x) => (x === 'vortag' ? pantry.some((p) => /vortag|gekocht|reste?\b/i.test(p) && hasIngredient([p], 'reis')) : inPantry(x))),
       dish: dishKind(r.name),
       source: 'sammlung' as const,
     }));
+}
+
+/** Ehrlich sagen, welche Reste dieses Rezept nicht braucht. */
+function leftoverNote(rest: string[]): string {
+  const names = rest.map((x) => plainName(splitAmount(x).name) || x).slice(0, 3);
+  if (!names.length) return '';
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+  return `${cap(list)} ${names.length === 1 ? 'wartet' : 'warten'} aufs nächste Mal.`;
 }
 
 const PERSON_WORD = ['', 'eine Person', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'];

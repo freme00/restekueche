@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import { CUISINES, type CuisineKey, DISH_KINDS, normalize } from './recipes';
+import { CUISINES, type CuisineKey, DISH_KINDS, normalize, type Suggestion } from './recipes';
 
 // Alles bleibt lokal auf dem Gerät.
 const STATE_KEY = 'restekueche.state.v1';
@@ -23,6 +23,19 @@ export interface SavedTimer {
   end: number;
   total: number;
   label: string;
+}
+
+/** Ein Gericht in Vickys Herz-Kochbuch: gemerkt, gekocht, bewertet. */
+export interface BookEntry {
+  name: string;
+  r: Suggestion;
+  /** mit Herz gemerkt */
+  fav: boolean;
+  /** Zeitpunkte, an denen es gekocht wurde (neueste zuletzt) */
+  cooked: number[];
+  /** 1 = lieber nicht wieder, 2 = gut, 3 = Lieblingsessen */
+  rating?: number;
+  note?: string;
 }
 
 export interface SavedState {
@@ -47,6 +60,20 @@ export interface SavedState {
   cookPage?: number | null;
   /** laufende Küchenwecker mit fester Endzeit */
   timers?: SavedTimer[];
+  /** seit wann ein Rest im Körbchen liegt (nach Zutat, normalisiert) */
+  since?: Record<string, number>;
+  /** von Hand als „muss bald weg“ markierte Reste (normalisiert) */
+  soon?: string[];
+  /** Herz-Kochbuch */
+  book?: BookEntry[];
+  /** aus dem Herz-Kochbuch aufgeschlagenes Rezept */
+  bookOpen?: string | null;
+  /** so viele Reste wurden schon verkocht */
+  rescued?: number;
+  /** kleine Nachrichten aus dem Geheimfach, die beim Kochen auftauchen */
+  secrets?: string[];
+  /** wie viele davon schon gezeigt wurden */
+  secretsShown?: number;
   /** alt: nur noch zum Übernehmen alter Speicherstände */
   basicsAvailable?: boolean;
 }
@@ -54,6 +81,28 @@ export interface SavedState {
 const strings = (x: unknown, max = 60): string[] | undefined =>
   Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string' && !!y.trim()).map((y) => y.trim().slice(0, max)) : undefined;
 const int = (x: unknown, lo: number, hi: number): number | undefined => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : undefined);
+
+/** Ein gespeichertes Rezept prüfen; Unbrauchbares wird zu null. */
+function cleanRecipe(x: unknown): Suggestion | null {
+  if (!x || typeof x !== 'object') return null;
+  const o = x as Record<string, unknown>;
+  if (typeof o.name !== 'string' || !o.name.trim()) return null;
+  const steps = strings(o.steps, 2000) ?? [];
+  if (!steps.length) return null;
+  return {
+    name: String(o.name).slice(0, 120),
+    cuisine: typeof o.cuisine === 'string' ? o.cuisine : '',
+    timeMinutes: int(o.timeMinutes, 1, 600) ?? 30,
+    portions: typeof o.portions === 'string' ? o.portions : '',
+    why: typeof o.why === 'string' ? o.why : '',
+    used: strings(o.used, 200) ?? [],
+    missing: strings(o.missing, 200) ?? [],
+    basics: strings(o.basics, 200) ?? [],
+    steps,
+    dish: (DISH_KINDS as string[]).includes(o.dish as string) ? (o.dish as Suggestion['dish']) : 'pfanne',
+    source: o.source === 'ki' ? 'ki' : 'sammlung',
+  };
+}
 
 /**
  * Prüft einen gespeicherten Stand, bevor die App ihn übernimmt. Was nicht passt, fällt weg,
@@ -70,25 +119,7 @@ export function sanitizeState(raw: unknown): SavedState | null {
     seen.add(k);
     return true;
   });
-  const results = Array.isArray(r.results)
-    ? r.results
-        .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as any).name === 'string' && !!(x as any).name.trim())
-        .map((x) => ({
-          name: String(x.name),
-          cuisine: typeof x.cuisine === 'string' ? x.cuisine : '',
-          timeMinutes: int(x.timeMinutes, 1, 600) ?? 30,
-          portions: typeof x.portions === 'string' ? x.portions : '',
-          why: typeof x.why === 'string' ? x.why : '',
-          used: strings(x.used, 200) ?? [],
-          missing: strings(x.missing, 200) ?? [],
-          basics: strings(x.basics, 200) ?? [],
-          steps: strings(x.steps, 2000) ?? [],
-          dish: (DISH_KINDS as string[]).includes(x.dish as string) ? x.dish : 'pfanne',
-          source: x.source === 'ki' ? 'ki' : 'sammlung',
-        }))
-        .filter((x) => x.steps.length > 0)
-        .slice(0, 6)
-    : undefined;
+  const results = Array.isArray(r.results) ? r.results.map(cleanRecipe).filter((x): x is Suggestion => !!x).slice(0, 6) : undefined;
   let usual: SavedState['usual'];
   if (r.usual && typeof r.usual === 'object' && !Array.isArray(r.usual)) {
     usual = {};
@@ -109,7 +140,31 @@ export function sanitizeState(raw: unknown): SavedState | null {
         .map((t: any, i: number) => ({ id: int(t.id, 1, 1e9) ?? i + 1, step: int(t.step, 0, 99) ?? 0, end: t.end as number, total: t.total as number, label: (t.label as string).slice(0, 40) }))
         .slice(0, 4)
     : undefined;
+  const since: Record<string, number> = {};
+  if (r.since && typeof r.since === 'object' && !Array.isArray(r.since))
+    for (const [k, v] of Object.entries(r.since as Record<string, unknown>)) if (typeof v === 'number' && Number.isFinite(v) && seen.has(k)) since[k] = v;
+  const book: BookEntry[] = [];
+  if (Array.isArray(r.book))
+    for (const b of r.book as any[]) {
+      const rec = cleanRecipe(b?.r);
+      if (!rec || book.some((x) => x.name === rec.name)) continue;
+      book.push({
+        name: rec.name,
+        r: rec,
+        fav: b.fav === true,
+        cooked: Array.isArray(b.cooked) ? b.cooked.filter((t: unknown) => typeof t === 'number' && Number.isFinite(t)).slice(-50) : [],
+        rating: int(b.rating, 1, 3),
+        note: typeof b.note === 'string' ? b.note.slice(0, 300) : undefined,
+      });
+    }
   return {
+    since,
+    soon: (strings(r.soon) ?? []).filter((k) => seen.has(k)),
+    book: book.slice(-120),
+    bookOpen: typeof r.bookOpen === 'string' ? r.bookOpen : null,
+    rescued: int(r.rescued, 0, 1e6) ?? 0,
+    secrets: (strings(r.secrets, 300) ?? []).slice(0, 50),
+    secretsShown: int(r.secretsShown, 0, 1e6) ?? 0,
     pantry,
     cuisine: CUISINES.some((c) => c.key === r.cuisine) ? (r.cuisine as CuisineKey) : 'alle',
     maxMinutes: [-1, 0, 20, 40].includes(r.maxMinutes as number) ? (r.maxMinutes as number) : -1,

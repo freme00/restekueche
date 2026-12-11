@@ -45,7 +45,7 @@ Regeln:
 - "why" ist ein kurzer, konkreter Satz wie in einem guten Kochbuch: warum das Gericht genau zu diesen Resten passt (z. B. "Der Feta wird in der Pfanne cremig und macht die halbe Zucchini zur Hauptsache."). Keine Ausrufezeichen, keine Floskeln wie lecker oder wunderbar.
 - Passt zur gewünschten Küchenrichtung nichts Sinnvolles, halte dich lieber an die Reste und nenne trotzdem die Küche, die es geworden ist.
 - Lieber weniger, aber gute Vorschläge (2 bis 4).
-- "dish" wählt die passendste Zeichnung: pfanne (Pfannengericht, Eier), nudeln, schale (Reis, Bowl), topf (Eintopf, Chili, Risotto), suppe, curry (Curry, Dal), fladen (Quesadilla, Tortilla, Taco), wrap, pfannkuchen (auch süß), salat, brot (Brot, Toast), pizza (auch Flammkuchen), ofen (Auflauf), fisch, haehnchen (Geflügel und Fleisch), kartoffel, dip (Dips, Aufstriche), fruehstueck (Porridge, Müsli).`;
+- "dish" wählt die passendste Zeichnung: pfanne (Pfannengericht, Spiegeleier), omelett (Omelett, Frittata, Rührei), puffer (Puffer, Rösti, Bratlinge), nudeln, schale (Reis, Bowl), topf (Eintopf, Chili, Risotto), suppe, curry (Curry, Dal), fladen (Quesadilla, Tortilla, Taco), wrap, pfannkuchen (Pfannkuchen, Crêpes), salat, brot (Brot, Toast), pizza (auch Flammkuchen), ofen (Auflauf), fisch, haehnchen (Geflügel und Fleisch), kartoffel, dip (Dips, Aufstriche), fruehstueck (Porridge, Müsli).`;
 
 export interface AiRequest {
   apiKey: string;
@@ -61,6 +61,50 @@ export interface AiRequest {
   wish?: string;
   /** Gerichte, die gerade schon vorgeschlagen wurden („Andere Ideen“) */
   avoid?: string[];
+  /** Reste, die bald schlecht werden und unbedingt hinein sollen */
+  soon?: string[];
+  /** Gerichte aus dem Herz-Kochbuch: Lieblinge und solche, die nicht geschmeckt haben */
+  loved?: string[];
+  disliked?: string[];
+  /** Uhrzeit der Anfrage (Stunde 0–23), für Frühstück, Mittag oder Abendessen */
+  hour?: number;
+}
+
+/** Welche Mahlzeit gerade passt, nach der Uhrzeit. */
+export function mealOf(hour: number): 'fruehstueck' | 'mittag' | 'abend' | 'spaet' {
+  if (hour >= 5 && hour < 11) return 'fruehstueck';
+  if (hour >= 11 && hour < 16) return 'mittag';
+  if (hour >= 16 && hour < 22) return 'abend';
+  return 'spaet';
+}
+const MEAL_TEXT = {
+  fruehstueck: 'Es ist Morgen: Frühstück oder ein spätes Frühstück passt gut (z. B. Porridge, Pfannkuchen, Rührei, Omelett), aber nur, wenn die Reste dazu passen.',
+  mittag: 'Es ist Mittag: gern etwas Unkompliziertes zum Mittagessen.',
+  abend: 'Es ist Abend: ein gemütliches Abendessen.',
+  spaet: 'Es ist schon spät: lieber etwas Leichtes und Schnelles.',
+};
+
+/** Anweisung für das Kühlschrank-Foto: was ist zu sehen, als kurze Liste. */
+export const PHOTO_PROMPT = `Auf dem Foto ist ein geöffneter Kühlschrank, ein Vorratsregal oder ein paar Lebensmittel auf dem Tisch.
+Liste die Lebensmittel, die man zum Kochen verwenden kann, auf Deutsch und im Singular oder üblichen Plural, wie man sie auf einen Einkaufszettel schreibt (z. B. "Feta", "Eier", "Zucchini", "Frühlingszwiebeln", "Milch").
+- Schätze eine Menge nur, wenn sie gut zu erkennen ist, im Format "2 Eier", "200 g Feta", "½ Zucchini", "1 Dose Tomaten"; sonst nur den Namen.
+- Nur, was du wirklich erkennst. Keine Getränke außer Milch, keine Gewürze, Saucen-Flaschen oder Grundzutaten wie Salz, Pfeffer, Öl, Zucker, Mehl.
+- Höchstens 20 Einträge, jede Zutat nur einmal.
+Antworte nur mit JSON: {"items": ["2 Eier", "Feta", ...]}. Ist nichts Essbares zu erkennen, antworte {"items": []}.`;
+
+/** Antwort auf das Foto aufräumen: nur kurze Texte, jede Zutat einmal. */
+export function toPhotoItems(raw: unknown): string[] {
+  const list = raw && typeof raw === 'object' && Array.isArray((raw as any).items) ? ((raw as any).items as unknown[]) : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const x of list) {
+    const t = text(x).replace(/\s+/g, ' ').slice(0, 60);
+    const k = normalize(t);
+    if (!t || !k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(t);
+  }
+  return out.slice(0, 20);
 }
 
 export class AiError extends Error {
@@ -88,6 +132,10 @@ export function buildUserText(req: AiRequest): string {
       ? `Ich habe Lust auf ein ganz bestimmtes Gericht: „${req.wish}“. Für diesen Wunsch gelten abweichend von den Regeln oben: Schlage 1 bis 3 Varianten genau dieses Gerichts vor, so gut es geht mit meinen Resten. Es dürfen bis zu 5 Zutaten fehlen, auch eine Hauptzutat; nenne sie ehrlich in "missing". Gibt es so ein Gericht nicht, nimm das ähnlichste und sag es in "why".`
       : 'Schlage 2 bis 4 Gerichte vor.',
     req.avoid?.length ? `Diese Gerichte hatte ich gerade schon, schlage andere vor: ${req.avoid.slice(0, 12).join('; ')}.` : '',
+    req.soon?.length ? `Diese Reste müssen bald weg, baue jeden Vorschlag um sie herum und verwende sie unbedingt: ${req.soon.join('; ')}.` : '',
+    req.loved?.length ? `Diese Gerichte mochten wir sehr (Ähnliches ist willkommen): ${req.loved.slice(0, 10).join('; ')}.` : '',
+    req.disliked?.length ? `Diese Gerichte haben uns nicht geschmeckt, schlage sie nicht wieder vor: ${req.disliked.slice(0, 10).join('; ')}.` : '',
+    req.hour != null && !req.wish ? MEAL_TEXT[mealOf(req.hour)] : '',
   ]
     .filter(Boolean)
     .join('\n');

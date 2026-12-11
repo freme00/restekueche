@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { DishArt } from './DishArt';
 import { Seal } from './Seal';
@@ -15,7 +15,18 @@ export { mentions, minutesIn, timerPurpose };
  * Weiter per Wischen, Pfeiltasten, Leertaste oder Knopf.
  * Seiten: 0 = "Alles bereit?", 1..n = Schritte, n+1 = "Guten Appetit!".
  */
-export function CookMode({ r, onClose, t, startPage = 0, onPage }: { r: Suggestion | null; onClose: () => void; t: TimersApi; startPage?: number; onPage?: (page: number) => void }) {
+export function CookMode({ r, onClose, t, startPage = 0, onPage, onEnd, endArt, endExtra }: {
+  r: Suggestion | null;
+  onClose: () => void;
+  t: TimersApi;
+  startPage?: number;
+  onPage?: (page: number) => void;
+  /** einmal pro Kochen, wenn die Schlussseite erreicht ist */
+  onEnd?: () => void;
+  endArt?: (fit: number, wide: boolean) => ReactNode;
+  endExtra?: (fit: number) => ReactNode;
+}) {
+  const ended = useRef(false);
   const [page, setPageRaw] = useState(0);
   const setPage = (p: number) => {
     setPageRaw(p);
@@ -56,8 +67,10 @@ export function CookMode({ r, onClose, t, startPage = 0, onPage }: { r: Suggesti
   // gleiches Rezept wieder geöffnet: Seite und Wecker bleiben, wie sie waren
   const openName = useRef('');
   useEffect(() => {
+    if (!r) ended.current = false;
     if (r && r.name !== openName.current) {
       openName.current = r.name;
+      ended.current = false;
       // nach dem Neuladen geht es auf der Seite weiter, auf der sie war
       const p = Math.max(0, Math.min(startPage, r.steps.length + 1));
       setPageRaw(p);
@@ -86,6 +99,10 @@ export function CookMode({ r, onClose, t, startPage = 0, onPage }: { r: Suggesti
       return;
     }
     const dir = next > cur ? 1 : -1;
+    if (next === last && !ended.current) {
+      ended.current = true;
+      onEnd?.();
+    }
     pageRef.current = next; // sofort merken, damit schnelles Doppeltippen keinen Schritt verschluckt
     if (reduceMotion()) {
       x.setValue(0);
@@ -345,16 +362,22 @@ export function CookMode({ r, onClose, t, startPage = 0, onPage }: { r: Suggesti
               )}
               {page === last && (
                 <>
-                  <View style={{ transform: [{ scale: 1.6 * fit }], marginVertical: Math.round(30 * fit) }}>
-                    <PlateIllustration />
-                  </View>
-                  <Text style={[s.done, fit < 1 && { fontSize: Math.round(64 * Math.max(0.6, fit)), lineHeight: Math.round(70 * Math.max(0.6, fit)) }]}>Guten Appetit!</Text>
-                  <Text style={s.sub}>Hmm, wie das duftet. Ab an den Tisch, solange es warm ist.</Text>
-                  {fit >= 0.8 && (
-                    <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
-                      <Seal size={Math.round((wide ? 190 : 140) * fit)} />
+                  {endArt ? (
+                    <View style={{ marginBottom: Math.round(8 * fit) }}>{endArt(fit, wide)}</View>
+                  ) : (
+                    <View style={{ transform: [{ scale: 1.6 * fit }], marginVertical: Math.round(30 * fit) }}>
+                      <PlateIllustration />
                     </View>
                   )}
+                  <Text style={[s.done, fit < 1 && { fontSize: Math.round(64 * Math.max(0.6, fit)), lineHeight: Math.round(70 * Math.max(0.6, fit)) }]}>Guten Appetit!</Text>
+                  <Text style={s.sub}>Hmm, wie das duftet. Ab an den Tisch, solange es warm ist.</Text>
+                  {endExtra
+                    ? endExtra(fit)
+                    : fit >= 0.8 && (
+                        <View style={{ marginTop: Math.round(22 * fit), transform: [{ rotate: '-8deg' }], opacity: 0.9 }}>
+                          <Seal size={Math.round((wide ? 190 : 140) * fit)} />
+                        </View>
+                      )}
                 </>
               )}
             </View>

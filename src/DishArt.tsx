@@ -647,6 +647,78 @@ function Pizza() {
 }
 
 
+function Fritters() {
+  // Zucchini- oder Kartoffelpuffer auf dem Teller, mit Klecks Schmand und Dill
+  const patty = (x: number, y: number, rx: number, ry: number, key: string) => (
+    <G key={key}>
+      <Path d={`M${x - rx} ${y} Q${x - rx} ${y - ry * 1.05} ${x - rx * 0.2} ${y - ry} Q${x + rx * 0.9} ${y - ry * 1.08} ${x + rx} ${y - ry * 0.1} Q${x + rx * 1.02} ${y + ry * 0.9} ${x + rx * 0.1} ${y + ry} Q${x - rx * 1.04} ${y + ry * 0.96} ${x - rx} ${y} Z`} {...L(1.4)} fill="#F2D49B" />
+      {/* geraspelte Fäden */}
+      <Path d={`M${x - rx * 0.6} ${y - ry * 0.2} q4 -3 8 0 M${x - rx * 0.1} ${y + ry * 0.35} q4 -3 8 0 M${x + rx * 0.3} ${y - ry * 0.45} q4 -3 8 0 M${x - rx * 0.55} ${y + ry * 0.45} q3 -2 6 1`} {...L(1)} />
+      <Path d={`M${x + rx * 0.1} ${y - ry * 0.1} q3 -2.5 6 0 M${x - rx * 0.35} ${y - ry * 0.55} q3 -2 6 0`} stroke="#7E9A62" strokeWidth={1.1 * K} strokeLinecap="round" fill="none" />
+      <Circle cx={x + rx * 0.62} cy={y + ry * 0.35} r={1.8} fill={SHADE} />
+      <Circle cx={x - rx * 0.7} cy={y - ry * 0.4} r={1.5} fill={SHADE} />
+    </G>
+  );
+  return (
+    <>
+      <Ellipse cx="82" cy="78" rx="64" ry="28" fill={C.pink} />
+      <Ellipse cx="78" cy="74" rx="64" ry="28" {...L()} fill={C.bg} />
+      <Ellipse cx="78" cy="73" rx="52" ry="21" {...L(1)} />
+      {patty(52, 76, 22, 12, 'a')}
+      {patty(102, 78, 21, 11.5, 'b')}
+      {patty(78, 62, 23, 12.5, 'c')}
+      {/* Schmand mit Dill */}
+      <Path d="M68 56 Q66 47 76 48 Q82 42 88 49 Q96 50 92 57 Q84 61 76 60 Q68 61 68 56 Z" {...L(1.3)} fill={CREAM} />
+      <Path d="M76 50 q3 -4 7 -2" stroke={C.ink} strokeWidth={0.9 * K} strokeLinecap="round" fill="none" />
+      {Sprig(80, 50, -35, 0.75)}
+      {/* Zitronenspalte */}
+      <Path d="M118 58 Q132 56 136 66 L120 66 Z" {...L(1.3)} fill="#F7E08A" />
+      <Path d="M122 64 L131 60 M124 65 L134 64" {...L(0.9)} />
+      {Specks([[60, 70], [96, 72], [110, 80], [44, 80]])}
+      {/* Gabel */}
+      <Path d="M8 46 L34 66" {...L(1.6)} />
+      <Path d="M6.2 48.4 l-7 -5.4 M8 46 l-7 -5.4 M9.8 43.6 l-7 -5.4" {...L(1)} />
+    </>
+  );
+}
+
+function Omelette() {
+  // zusammengeklapptes Omelett auf dem Teller, mit Schnittlauch und Tomate
+  return (
+    <>
+      <Ellipse cx="84" cy="76" rx="64" ry="30" fill={C.pink} />
+      <Ellipse cx="80" cy="72" rx="64" ry="30" {...L()} fill={C.bg} />
+      <Ellipse cx="80" cy="71" rx="52" ry="22" {...L(1)} />
+      {/* Omelett als Halbmond */}
+      <Path d="M30 74 Q34 46 80 44 Q126 46 128 72 Q80 84 30 74 Z" {...L()} fill="#F7E3A1" />
+      <Path d="M30 74 Q80 84 128 72" {...L(1.2)} />
+      <Path d="M38 70 Q80 78 120 68" stroke={SHADE} strokeWidth={1.4 * K} strokeLinecap="round" fill="none" opacity={0.7} />
+      {/* angebräunte Stellen */}
+      <Circle cx="58" cy="56" r="2.2" fill={SHADE} />
+      <Circle cx="96" cy="54" r="1.8" fill={SHADE} />
+      <Circle cx="112" cy="62" r="2" fill={SHADE} />
+      {/* Füllung blitzt am Rand: Feta und Zucchini */}
+      <Rect x="58" y="74" width="7" height="6" rx="1.4" transform="rotate(-10 61 77)" {...L(1.1)} fill={CREAM} />
+      <Circle cx="86" cy="78" r="3.6" fill="#E9F0D8" />
+      <Circle cx="86" cy="78" r="3.6" {...L(1)} />
+      {/* Schnittlauchröllchen */}
+      {[[50, 52], [66, 50], [78, 56], [92, 48], [104, 58], [70, 62], [86, 62]].map(([x, y], i) => (
+        <Path key={i} d={`M${x} ${y} l2.6 -1.6`} stroke="#6E8B4E" strokeWidth={1.8 * K} strokeLinecap="round" />
+      ))}
+      {TomatoHalf(118, 82, 6)}
+      {TomatoHalf(104, 88, 5)}
+      {Steam(70, 36, 14)}
+      {Steam(92, 34, 14, true)}
+      {/* Gabel */}
+      <Path d="M150 98 L148 58" {...L(1.6)} />
+      <Path d="M145 60 l0 -10 M148 59 l0 -10 M151 60 l0 -10" {...L(1)} />
+    </>
+  );
+}
+
+/** Neue Zeichnungen (Puffer, Omelett, Jahreszeiten) warten auf Frederiks Okay. */
+export const APPROVED_ART = false;
+
 const KINDS: Record<DishKind, () => JSX.Element> = {
   pfanne: Pan,
   nudeln: Noodles,
@@ -666,6 +738,9 @@ const KINDS: Record<DishKind, () => JSX.Element> = {
   dip: Dip,
   kartoffel: Potatoes,
   pizza: Pizza,
+  // neue Zeichnungen erst nach Freigabe zeigen (APPROVED_ART); bis dahin die verwandten alten
+  puffer: APPROVED_ART ? Fritters : Potatoes,
+  omelett: APPROVED_ART ? Omelette : Pan,
 };
 
 /** Setzt die Strichstärke für eine Zeichnung der Breite `width` (Bezug: 170 px) und rendert sie. */
