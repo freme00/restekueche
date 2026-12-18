@@ -627,6 +627,12 @@ function Main() {
                 <Heart size={17} on={cookbook.some((b) => b.fav)} />
                 <Text style={[s.tocLabel, { color: C.red }]}>{lay.width < 360 ? 'Kochbuch' : 'Unser Kochbuch'}</Text>
               </Hov>
+              {!wide && (
+                <Hov onPress={() => setSheetOpen(true)} style={[s.tocBtn, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} hoverStyle={{ opacity: 0.65 }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Optionen: Personen, Vorratsschränkchen und Küchenhelfer">
+                  <OptionsIcon />
+                  {lay.width >= 360 && <Text style={[s.tocLabel, { color: C.red }]}>Optionen</Text>}
+                </Hov>
+              )}
               {Platform.OS !== 'web' && (
                 <Pressable onPress={() => setSettingsOpen(true)} style={[s.tocBtn, { alignItems: 'flex-end' }]} accessibilityLabel="Einstellungen" hitSlop={8}>
                   <Text style={s.tocLabel}>Einstellungen</Text>
@@ -696,12 +702,7 @@ function Main() {
                     <HomeHero h={heroH} />
                   </View>
                 )}
-                <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)} style={!wide ? { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 } : undefined}>
-                  {!wide && (
-                    <View style={{ position: 'absolute', right: 0, bottom: 6, zIndex: 2 }}>
-                      <SheetTab persons={persons} onPress={() => setSheetOpen(true)} />
-                    </View>
-                  )}
+                <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)}>
                   <Text style={[s.h1, !wide && { marginTop: 14 }, shortPhone && { fontSize: 54, lineHeight: 52 }, wide && s.h1Wide, wide && !midWide && lay.hs >= 1 && { fontSize: Math.min(132, Math.max(104, Math.round(lay.height * 0.125))), lineHeight: Math.round(Math.min(132, Math.max(104, Math.round(lay.height * 0.125))) * 0.92) }, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityRole="header" accessibilityLabel="Was isst noch da?">
                     {'WAS ISST\nNOCH DA?'}
                   </Text>
@@ -1624,21 +1625,17 @@ function UsualChips({ usual, pantry, onAdd, onForget, wide, max = 12 }: { usual:
   );
 }
 
-/**
- * Am Handy: kleines Schild unten neben „Weiter“. Griff oben und Pfeil nach oben zeigen,
- * dass hier ein Zettel von unten herausgezogen wird.
- */
-function SheetTab({ persons, onPress }: { persons: number; onPress: () => void }) {
+/** Optionen-Zeichen: drei Regler, fein gezeichnet wie der Rest der App. */
+function OptionsIcon({ size = 17 }: { size?: number }) {
   return (
-    <Hov onPress={onPress} style={s.sheetTab} hoverStyle={{ borderColor: C.red }} pressStyle={{ transform: [{ translateY: 1 }] }}
-      accessibilityRole="button" accessibilityLabel={`Optionen öffnen: für ${persons} ${persons === 1 ? 'Person' : 'Personen'}, Vorratsschränkchen und Küchenhelfer`}>
-      <View style={s.sheetTabGrip} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Heart size={15} on />
-        <Text style={s.sheetTabText} numberOfLines={1}>Für {persons} · Optionen</Text>
-        <Text style={s.sheetTabArrow}>⌃</Text>
-      </View>
-    </Hov>
+    <Svg width={size} height={size} viewBox="0 0 20 20">
+      {[5, 10, 15].map((y, i) => (
+        <Path key={y} d={`M3 ${y} H17`} stroke={C.red} strokeWidth={1.4} strokeLinecap="round" />
+      ))}
+      {[[13, 5], [7, 10], [11, 15]].map(([x, y]) => (
+        <Circle key={y} cx={x} cy={y} r={2.2} fill={C.bg} stroke={C.red} strokeWidth={1.4} />
+      ))}
+    </Svg>
   );
 }
 
@@ -2404,10 +2401,6 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 10,
   },
-  sheetTab: { borderWidth: HAIRLINE, borderColor: C.line, backgroundColor: C.paper, borderRadius: 12, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 9, minHeight: 48, alignItems: 'center', gap: 4, flexShrink: 1, shadowColor: C.shadow, shadowOffset: { width: 3, height: 3 }, shadowOpacity: 1, shadowRadius: 0 },
-  sheetTabGrip: { width: 34, height: 4, borderRadius: 9, backgroundColor: C.red, opacity: 0.55 },
-  sheetTabText: { fontFamily: F.body, fontSize: 16, color: C.ink, flexShrink: 1 },
-  sheetTabArrow: { fontSize: 18, lineHeight: 18, color: C.red, marginTop: 6 },
   sheetDim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(31,27,23,0.32)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 22, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 18, shadowOffset: { width: 0, height: -4 } },
   sheetGrip: { width: 40, height: 4, borderRadius: 9, backgroundColor: C.mut, opacity: 0.4 },
