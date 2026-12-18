@@ -178,8 +178,6 @@ function Main() {
   const [cookbook, setCookbook] = useState<BookEntry[]>([]);
   const [bookOpen, setBookOpen] = useState<Suggestion | null>(null);
   const [bookVisible, setBookVisible] = useState(false);
-  // am Handy: Vorratsschränkchen und Küchenhelfer erst auf Wunsch zeigen
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const [rescued, setRescued] = useState(0);
   const [secrets, setSecrets] = useState<string[]>([]);
   const [secretsShown, setSecretsShown] = useState(0);
@@ -827,49 +825,14 @@ function Main() {
                       <Text style={s.stepperText}>+</Text>
                     </Hov>
                   </View>
-                ) : (
-                  <View style={s.personsQuiet}>
-                    <Text style={s.toolsLine} numberOfLines={1}>
-                      <Text style={s.toolsLabel}>Wer isst mit? </Text>
-                      {persons === 1 ? 'Nur ich.' : `Wir ${['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons]}.`}
-                    </Text>
-                    <Hov style={[s.stepperSmall, persons <= 1 && { opacity: 0.35 }]} disabled={persons <= 1} onPress={() => setPersons((n) => Math.max(1, n - 1))} accessibilityLabel="Eine Person weniger" hitSlop={10} hoverStyle={{ opacity: 0.6 }}>
-                      <Text style={s.stepperSmallText}>−</Text>
-                    </Hov>
-                    <Text style={s.personsQuietNo} accessibilityLabel={`${persons} Personen`}>{persons}</Text>
-                    <Hov style={[s.stepperSmall, persons >= 8 && { opacity: 0.35 }]} disabled={persons >= 8} onPress={() => setPersons((n) => Math.min(8, n + 1))} accessibilityLabel="Eine Person mehr" hitSlop={10} hoverStyle={{ opacity: 0.6 }}>
-                      <Text style={s.stepperSmallText}>+</Text>
-                    </Hov>
-                  </View>
-                )}
-
-                {wide || extrasOpen ? (
+                ) : null}
+                {wide ? (
                   <>
                     <Basics items={basics} onChange={setBasics} onOpen={showEnd} tight={lay.hs < 0.8} />
                     <Tools items={tools} onChange={setTools} onOpen={showEnd} />
-                    {!wide && (
-                      <Hov onPress={() => setExtrasOpen(false)} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
-                        <Text style={s.toolsLink}>zuklappen</Text>
-                      </Hov>
-                    )}
                   </>
                 ) : (
-                  <Pressable
-                    onPress={() => {
-                      setExtrasOpen(true);
-                      showEnd();
-                    }}
-                    style={s.extras}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: false }}
-                    accessibilityLabel="Vorratsschränkchen und Küchenhelfer ansehen"
-                  >
-                    <Text style={s.toolsLine} numberOfLines={1}>
-                      <Text style={s.toolsLabel}>Schränkchen & Küchenhelfer: </Text>
-                      {[...basics, ...tools].join(', ') || 'nur Wasser, Messer und Brett'}
-                    </Text>
-                    <Text style={[s.toolsLink, { color: C.mut }]}>ansehen</Text>
-                  </Pressable>
+                  <Drawers persons={persons} setPersons={setPersons} basics={basics} setBasics={setBasics} tools={tools} setTools={setTools} onOpen={showEnd} />
                 )}
                 </View>
               </View>
@@ -1436,8 +1399,8 @@ function WaveLine({ text }: { text: string }) {
  * Küchenhelfer: bewusst leiser als das Vorratsschränkchen, nur eine kleine kursive Zeile.
  * Aufgeklappt gibt es Kärtchen zum An- und Abwählen und ein kleines Feld für Eigenes.
  */
-function Tools({ items, onChange, onOpen }: { items: string[]; onChange: (x: string[]) => void; onOpen?: () => void }) {
-  const [editing, setEditing] = useState(false);
+function Tools({ items, onChange, onOpen, bare }: { items: string[]; onChange: (x: string[]) => void; onOpen?: () => void; bare?: boolean }) {
+  const [editing, setEditing] = useState(!!bare);
   const [text, setText] = useState('');
   const has = (x: string) => items.some((y) => y.toLowerCase() === x.toLowerCase());
   const toggle = (x: string) => onChange(has(x) ? items.filter((y) => y.toLowerCase() !== x.toLowerCase()) : [...items, x]);
@@ -1450,7 +1413,8 @@ function Tools({ items, onChange, onOpen }: { items: string[]; onChange: (x: str
     onChange(next);
   }
   return (
-    <View style={s.tools}>
+    <View style={bare ? undefined : s.tools}>
+      {!bare && (
       <Pressable
         onPress={() => {
           if (editing && text.trim()) add();
@@ -1464,6 +1428,7 @@ function Tools({ items, onChange, onOpen }: { items: string[]; onChange: (x: str
         </Text>
         <Text style={s.toolsLink}>{editing ? 'fertig' : 'ändern'}</Text>
       </Pressable>
+      )}
       {editing && (
         <>
           <View style={s.toolChips}>
@@ -1643,8 +1608,78 @@ function UsualChips({ usual, pantry, onAdd, onForget, wide, max = 12 }: { usual:
   );
 }
 
-function Basics({ items, onChange, onOpen, tight }: { items: string[]; onChange: (x: string[]) => void; onOpen?: () => void; tight?: boolean }) {
-  const [editing, setEditing] = useState(false);
+/**
+ * Am Handy: „Wer isst mit?“, Vorratsschränkchen und Küchenhelfer als kleine Kärtchen-Reihe.
+ * Jedes Kärtchen klappt nur seinen eigenen Teil auf; ein zweites Antippen klappt ihn wieder zu.
+ */
+function Drawers({ persons, setPersons, basics, setBasics, tools, setTools, onOpen }: {
+  persons: number; setPersons: (f: (n: number) => number) => void;
+  basics: string[]; setBasics: (x: string[]) => void; tools: string[]; setTools: (x: string[]) => void; onOpen?: () => void;
+}) {
+  const [open, setOpen] = useState<null | 'p' | 'b' | 't'>(null);
+  const pills: { k: 'p' | 'b' | 't'; label: string; heart?: boolean }[] = [
+    { k: 'p', label: `Für ${persons}`, heart: true },
+    { k: 'b', label: 'Schränkchen' },
+    { k: 't', label: 'Helfer' },
+  ];
+  const word = ['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons];
+  return (
+    <View style={{ marginTop: 18 }}>
+      <View style={s.pillsRow}>
+        {pills.map((p) => {
+          const on = open === p.k;
+          return (
+            <Hov key={p.k} style={[s.drawPill, on && s.drawPillOn]} hoverStyle={{ borderColor: C.red }}
+              onPress={() => { setOpen(on ? null : p.k); if (!on) onOpen?.(); }}
+              accessibilityRole="button" accessibilityState={{ expanded: on }}
+              accessibilityLabel={p.k === 'p' ? `Wer isst mit? ${persons} ${persons === 1 ? 'Person' : 'Personen'}` : p.k === 'b' ? 'Vorratsschränkchen' : 'Küchenhelfer'}>
+              {p.heart && <Heart size={13} on />}
+              <Text style={[s.drawPillText, on && { color: C.red }]}>{p.label}</Text>
+              <Text style={[s.drawPillArrow, on && { color: C.red }]}>{on ? '▴' : '▾'}</Text>
+            </Hov>
+          );
+        })}
+      </View>
+      {open && (
+        <FadeIn key={open} dy={-6}>
+          <View style={s.drawPanel}>
+            {open === 'p' && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.basicsTitle}>WER ISST MIT?</Text>
+                  <Text style={s.basicsList}>{persons === 1 ? 'Nur für mich.' : `Für uns ${word}.`}</Text>
+                </View>
+                <Hov hoverStyle={s.roundHover} style={[s.stepper, persons <= 1 && { opacity: 0.35 }]} disabled={persons <= 1} onPress={() => setPersons((n) => Math.max(1, n - 1))} accessibilityLabel="Eine Person weniger" hitSlop={6}>
+                  <Text style={s.stepperText}>−</Text>
+                </Hov>
+                <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>{persons}</Text>
+                <Hov hoverStyle={s.roundHover} style={[s.stepper, persons >= 8 && { opacity: 0.35 }]} disabled={persons >= 8} onPress={() => setPersons((n) => Math.min(8, n + 1))} accessibilityLabel="Eine Person mehr" hitSlop={6}>
+                  <Text style={s.stepperText}>+</Text>
+                </Hov>
+              </View>
+            )}
+            {open === 'b' && (
+              <>
+                <Text style={s.basicsTitle}>MEIN VORRATSSCHRÄNKCHEN</Text>
+                <Basics items={basics} onChange={setBasics} bare />
+              </>
+            )}
+            {open === 't' && (
+              <>
+                <Text style={s.basicsTitle}>MEINE KÜCHENHELFER</Text>
+                <Text style={[s.note, { textAlign: 'left' }]}>Was in deiner Küche steht. Antippen wählt an oder ab.</Text>
+                <Tools items={tools} onChange={setTools} bare />
+              </>
+            )}
+          </View>
+        </FadeIn>
+      )}
+    </View>
+  );
+}
+
+function Basics({ items, onChange, onOpen, tight, bare }: { items: string[]; onChange: (x: string[]) => void; onOpen?: () => void; tight?: boolean; bare?: boolean }) {
+  const [editing, setEditing] = useState(!!bare);
   const [text, setText] = useState('');
   function add() {
     const parts = text
@@ -1658,7 +1693,8 @@ function Basics({ items, onChange, onOpen, tight }: { items: string[]; onChange:
   }
   const isDefault = items.length === BASICS.length && items.every((x, i) => x === BASICS[i]);
   return (
-    <View style={[s.basics, tight && { marginTop: 12 }]}>
+    <View style={bare ? undefined : [s.basics, tight && { marginTop: 12 }]}>
+      {!bare && (
       <Pressable
         onPress={() => {
           if (editing && text.trim()) add();
@@ -1676,6 +1712,7 @@ function Basics({ items, onChange, onOpen, tight }: { items: string[]; onChange:
         </View>
         <Text style={s.link}>{editing ? 'fertig' : 'ändern'}</Text>
       </Pressable>
+      )}
       {editing && (
         <>
           <Text style={[s.note, { textAlign: 'left' }]}>Was du sowieso immer da hast, z. B. Nudeln, Reis oder Gewürze. Mit × nimmst du etwas wieder heraus.</Text>
@@ -2332,11 +2369,12 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 10,
   },
-  extras: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
-  personsQuiet: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, marginTop: 18 },
-  personsQuietNo: { fontFamily: F.italic, fontSize: 15, color: C.ink, minWidth: 12, textAlign: 'center' },
-  stepperSmall: { width: 26, height: 26, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  stepperSmallText: { fontSize: 15, lineHeight: 17, color: C.mut },
+  pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  drawPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, backgroundColor: C.paper, paddingHorizontal: 14, minHeight: 40 },
+  drawPillOn: { backgroundColor: C.blush, borderColor: C.red },
+  drawPillText: { fontFamily: F.body, fontSize: 14, color: C.ink },
+  drawPillArrow: { fontSize: 10, color: C.mut },
+  drawPanel: { marginTop: 10, backgroundColor: C.paper, borderWidth: HAIRLINE, borderColor: C.red, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   persons: {
     flexDirection: 'row',
     alignItems: 'center',
