@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -695,7 +696,12 @@ function Main() {
                     <HomeHero h={heroH} />
                   </View>
                 )}
-                <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)}>
+                <View onLayout={(e) => setTextH(e.nativeEvent.layout.height)} style={!wide ? { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 } : undefined}>
+                  {!wide && (
+                    <View style={{ position: 'absolute', right: 0, bottom: 6, zIndex: 2 }}>
+                      <SheetTab persons={persons} onPress={() => setSheetOpen(true)} />
+                    </View>
+                  )}
                   <Text style={[s.h1, !wide && { marginTop: 14 }, shortPhone && { fontSize: 54, lineHeight: 52 }, wide && s.h1Wide, wide && !midWide && lay.hs >= 1 && { fontSize: Math.min(132, Math.max(104, Math.round(lay.height * 0.125))), lineHeight: Math.round(Math.min(132, Math.max(104, Math.round(lay.height * 0.125))) * 0.92) }, midWide && { fontSize: 78, lineHeight: 74 }, wide && lay.hs < 1 && { fontSize: Math.round((midWide ? 78 : 96) * Math.max(0.6, lay.hs)), lineHeight: Math.round((midWide ? 74 : 86) * Math.max(0.6, lay.hs)) }]} accessibilityRole="header" accessibilityLabel="Was isst noch da?">
                     {'WAS ISST\nNOCH DA?'}
                   </Text>
@@ -1028,8 +1034,6 @@ function Main() {
             >
               <Text style={s.link}>{busy ? 'Abbrechen' : 'Zurück'}</Text>
             </Hov>
-          ) : step === 0 && !wide ? (
-            <SheetTab persons={persons} onPress={() => setSheetOpen(true)} />
           ) : step === 0 && !canGo ? (
             <Text style={[s.footHint, { flexShrink: 1, textAlign: 'right', marginRight: 16, flex: 1 }]}>Leg erst einen Rest ins Körbchen</Text>
           ) : (
@@ -1627,11 +1631,11 @@ function UsualChips({ usual, pantry, onAdd, onForget, wide, max = 12 }: { usual:
 function SheetTab({ persons, onPress }: { persons: number; onPress: () => void }) {
   return (
     <Hov onPress={onPress} style={s.sheetTab} hoverStyle={{ borderColor: C.red }} pressStyle={{ transform: [{ translateY: 1 }] }}
-      accessibilityRole="button" accessibilityLabel={`Für ${persons} ${persons === 1 ? 'Person' : 'Personen'}, Vorratsschränkchen und Küchenhelfer öffnen`}>
+      accessibilityRole="button" accessibilityLabel={`Optionen öffnen: für ${persons} ${persons === 1 ? 'Person' : 'Personen'}, Vorratsschränkchen und Küchenhelfer`}>
       <View style={s.sheetTabGrip} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Heart size={15} on />
-        <Text style={s.sheetTabText} numberOfLines={1}>Für {persons} · Schränkchen</Text>
+        <Text style={s.sheetTabText} numberOfLines={1}>Für {persons} · Optionen</Text>
         <Text style={s.sheetTabArrow}>⌃</Text>
       </View>
     </Hov>
@@ -1652,20 +1656,38 @@ function Sheet({ visible, onClose, persons, setPersons, basics, setBasics, tools
       if (finished && !visible) setShown(false);
     });
   }, [visible]);
+  // nach unten wischen schließt den Zettel
+  const drag = useRef(new Animated.Value(0)).current;
+  const top = useRef(true);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => top.current && g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 90 || g.vy > 0.8) {
+          closeRef.current();
+          setTimeout(() => drag.setValue(0), 260);
+        } else Animated.spring(drag, { toValue: 0, useNativeDriver: Platform.OS !== 'web', bounciness: 4 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start(),
+    }),
+  ).current;
   const word = ['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons];
   return (
     <Modal visible={shown} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View style={[s.sheetDim, { opacity: v }]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Zettel schließen" />
       </Animated.View>
-      <Animated.View style={[s.sheet, { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }) }] }]}>
+      <Animated.View {...pan.panHandlers} style={[s.sheet, { transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), drag) }] }]}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }} contentContainerStyle={{ paddingBottom: 30 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }} scrollEventThrottle={16} onScroll={(e) => (top.current = e.nativeEvent.contentOffset.y <= 0)} contentContainerStyle={{ paddingBottom: 30 }}>
             <Pressable onPress={onClose} style={{ alignItems: 'center', paddingVertical: 10 }} accessibilityLabel="Zettel schließen" hitSlop={8}>
               <View style={s.sheetGrip} />
             </Pressable>
             <Text style={s.sheetKicker}>FÜR HEUTE</Text>
-            <Text style={s.sheetTitle}>Unser Drumherum</Text>
+            <Text style={s.sheetTitle}>Optionen</Text>
             <View style={[s.persons, { marginTop: 14 }]}>
               <View style={{ flex: 1 }}>
                 <Text style={s.basicsTitle}>WER ISST MIT?</Text>
@@ -2382,7 +2404,7 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 10,
   },
-  sheetTab: { borderWidth: HAIRLINE, borderColor: C.line, backgroundColor: C.paper, borderRadius: 12, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 9, minHeight: 48, alignItems: 'center', gap: 4, marginRight: 12, flexShrink: 1, shadowColor: C.shadow, shadowOffset: { width: 3, height: 3 }, shadowOpacity: 1, shadowRadius: 0 },
+  sheetTab: { borderWidth: HAIRLINE, borderColor: C.line, backgroundColor: C.paper, borderRadius: 12, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 9, minHeight: 48, alignItems: 'center', gap: 4, flexShrink: 1, shadowColor: C.shadow, shadowOffset: { width: 3, height: 3 }, shadowOpacity: 1, shadowRadius: 0 },
   sheetTabGrip: { width: 34, height: 4, borderRadius: 9, backgroundColor: C.red, opacity: 0.55 },
   sheetTabText: { fontFamily: F.body, fontSize: 16, color: C.ink, flexShrink: 1 },
   sheetTabArrow: { fontSize: 18, lineHeight: 18, color: C.red, marginTop: 6 },
