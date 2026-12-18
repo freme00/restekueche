@@ -241,11 +241,14 @@ function Main() {
   const compactHead = wide && lay.height < 700; // niedriges Mac-Fenster: Logo und Schritte in einer Zeile
   const nRes = results?.length ?? 0;
   // 4 Rezepte: 4 nebeneinander (sehr breit) oder 2×2, sonst bis zu 3 Spalten
-  const cols = lay.inner < 640 ? 2 : nRes === 4 ? (lay.inner >= 1100 ? 4 : 2) : nRes > 0 && nRes <= 2 ? 2 : 3;
+  const cols = lay.inner < 500 ? 1 : lay.inner < 640 ? 2 : nRes === 4 ? (lay.inner >= 1100 ? 4 : 2) : nRes > 0 && nRes <= 2 ? 2 : 3;
   const tileGap = wide ? 32 : 14;
   // Zeichnung so hoch, dass auf dem Mac die erste Reihe samt „Rezept ansehen“ ins Fenster passt
   const artH = wide ? Math.max(lay.height < 640 ? 88 : 120, Math.min(300, lay.height - (compactHead ? 500 : lay.height < 780 ? 570 : 650))) : 999;
   const tileW = Math.min(cols === 2 && lay.inner >= 640 ? 300 : 400, Math.floor((lay.inner - tileGap * (cols - 1)) / cols));
+  const contentH = useRef(0);
+  const scrollY = useRef(0);
+  const editorBox = useRef(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
@@ -284,7 +287,9 @@ function Main() {
           setSince(st.since ?? {});
           setSoonKeys(st.soon ?? []);
           setCookbook(st.book ?? []);
-          setRescued(st.rescued ?? 0);
+          // „Reste gerettet“ kam später dazu: aus dem Kochbuch nachrechnen, wenn er dahinter zurückliegt
+          const fromBook = (st.book ?? []).reduce((n, b) => n + b.cooked.length * (b.r?.used?.length ?? 0), 0);
+          setRescued(Math.max(st.rescued ?? 0, fromBook));
           setSecrets(st.secrets ?? []);
           setSecretsShown(st.secretsShown ?? 0);
           // aus dem Kochbuch aufgeschlagenes Rezept: dort geht es weiter
@@ -426,7 +431,19 @@ function Main() {
   const [ask, setAsk] = useState(false); // nur eine Zahl getippt: nachfragen, was gemeint ist
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function scrollToInput() {
-    scrollRef.current?.scrollTo({ y: Math.max(0, rightY.current + inputY.current + (wide ? -8 : 14)), animated: !reduceMotion() });
+    let y = Math.max(0, rightY.current + inputY.current + (wide ? -8 : 14));
+    // am Handy: lieber gar nicht scrollen als Vickys Bild halb anzuschneiden
+    const max = contentH.current - viewH;
+    if (!wide && max < Math.min(y, heroH + 20)) y = 0;
+    scrollRef.current?.scrollTo({ y, animated: !reduceMotion() });
+  }
+  /** Mengen-Regler ganz ins Bild holen (er liegt sonst gern hinter dem Fuß). */
+  function showEditor() {
+    setTimeout(() => {
+      const bottom = rightY.current + inputY.current + editorBox.current;
+      const y = bottom - viewH + 16;
+      if (y > scrollY.current) scrollRef.current?.scrollTo({ y, animated: !reduceMotion() });
+    }, 120);
   }
 
   function addItems(): string[] {
@@ -724,7 +741,7 @@ function Main() {
           </View>
         </View>
 
-        <ScrollView ref={scrollRef} onLayout={(e) => setViewH(e.nativeEvent.layout.height)} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }, !wide && { paddingBottom: 12 }, wide && (step === 1 || step === 2) && { justifyContent: 'center', paddingBottom: 48 }, wide && step === 0 && { paddingBottom: 0 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} onLayout={(e) => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_, h) => (contentH.current = h)} onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }, !wide && { paddingBottom: 12 }, wide && (step === 1 || step === 2) && { justifyContent: 'center', paddingBottom: 48 }, wide && step === 0 && { paddingBottom: 0 }]} keyboardShouldPersistTaps="handled">
           <Animated.View style={[CENTER, { opacity: fade, transform: [{ translateX: slide }] }]}>
             {step === 0 && (
               <View style={wide ? s.cols : undefined}>
@@ -814,7 +831,9 @@ function Main() {
                 {(() => {
                   const entry = editKey ? pantry.find((y) => normalize(y) === editKey) : undefined;
                   return entry ? (
+                    <View onLayout={(e) => { editorBox.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; showEditor(); }}>
                     <AmountEditor key={editKey!} entry={entry} lastUnit={usual[editKey!]?.unit} onChange={(e) => setAmount(editKey!, e)} onDone={() => setEditKey(null)} wide={wide} soon={isSoon(editKey!)} age={ageOf(editKey!)} onSoon={() => toggleSoon(editKey!)} />
+                    </View>
                   ) : null;
                 })()}
                 {pantry.length > 0 && !editKey && !soonEntries.length && (
@@ -1006,7 +1025,7 @@ function Main() {
                 )}
                 {!busy && !!results?.length && (
                   <>
-                    <View style={[s.grid, { columnGap: tileGap, rowGap: wide ? 36 : 22 }]}>
+                    <View style={[s.grid, { columnGap: tileGap, rowGap: wide ? 36 : cols === 1 ? 0 : 22 }]}>
                       {results.map((r, i) => (
                         <FadeIn key={r.name + i} delay={i * 110} dy={22}>
                           <DishTile
@@ -1014,6 +1033,7 @@ function Main() {
                             n={i + 1}
                             w={cols === 2 && nRes % 2 === 1 && i === nRes - 1 && !wide ? tileW * 2 + tileGap : tileW}
                             artH={Math.min(artH, Math.round(tileW * 0.75))}
+                            row={cols === 1}
                             wanted={cuisine === 'alle' || wish ? '' : cuisineName}
                             limit={wish ? 0 : maxMinutes}
                             onPress={() => {
@@ -1128,9 +1148,14 @@ function Main() {
         onEnd={(r) => {
           // fertig gekocht: die Wecker dieses Rezepts haben ausgedient
           timersApi.timers.filter((x) => x.recipe === r.name).forEach((x) => timersApi.remove(x.id));
-          setCookbook((b) => markCooked(b, r));
-          const n = r.used.length;
-          setRescued((x) => x + n);
+          // dasselbe Gericht am selben Tag noch einmal bis zum Ende geblättert: nicht doppelt zählen
+          const today = new Date().toDateString();
+          const again = !!findEntry(cookbook, r.name)?.cooked.some((t) => new Date(t).toDateString() === today);
+          const n = again ? 0 : r.used.length;
+          if (!again) {
+            setCookbook((b) => markCooked(b, r));
+            setRescued((x) => x + n);
+          }
           // ab und zu wartet eine Nachricht aus dem Geheimfach
           const secret = secrets.length && Math.random() < 0.5 ? secrets[secretsShown % secrets.length] : '';
           if (secret) setSecretsShown((x) => x + 1);
@@ -1710,14 +1735,31 @@ function Sheet({ visible, onClose, persons, setPersons, basics, setBasics, tools
     }),
   ).current;
   const word = ['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons];
+  // Web/iPhone: die Tastatur schiebt die Seite nicht, also rückt der Zettel selbst über die Tastatur
+  const [kb, setKb] = useState({ lift: 0, max: 560 });
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !shown || typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const upd = () => {
+      const lift = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setKb({ lift, max: Math.max(220, Math.min(560, vv.height - 60)) });
+    };
+    upd();
+    vv.addEventListener('resize', upd);
+    vv.addEventListener('scroll', upd);
+    return () => {
+      vv.removeEventListener('resize', upd);
+      vv.removeEventListener('scroll', upd);
+    };
+  }, [shown]);
   return (
     <Modal visible={shown} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View style={[s.sheetDim, { opacity: v }]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Zettel schließen" />
       </Animated.View>
-      <Animated.View {...pan.panHandlers} style={[s.sheet, { transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), drag) }] }]}>
+      <Animated.View {...pan.panHandlers} style={[s.sheet, kb.lift > 0 && { bottom: kb.lift }, { transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), drag) }] }]}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <SafeAreaView edges={['bottom']}><ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }} scrollEventThrottle={16} onScroll={(e) => (top.current = e.nativeEvent.contentOffset.y <= 0)} contentContainerStyle={{ paddingBottom: 30 }}>
+          <SafeAreaView edges={['bottom']}><ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: kb.max }} scrollEventThrottle={16} onScroll={(e) => (top.current = e.nativeEvent.contentOffset.y <= 0)} contentContainerStyle={{ paddingBottom: 30 }}>
             <Pressable onPress={onClose} style={{ alignItems: 'center', paddingVertical: 10 }} accessibilityLabel="Zettel schließen" hitSlop={8}>
               <View style={s.sheetGrip} />
             </Pressable>
@@ -1825,9 +1867,11 @@ function Basics({ items, onChange, onOpen, tight, bare }: { items: string[]; onC
 }
 
 /** Ein Rezeptvorschlag als Zeichnung; Antippen öffnet die Zubereitung. */
-function DishTile({ r, n, w: tileW, artH = 999, limit, wanted = '', onPress }: { r: Suggestion; n: number; w: number; artH?: number; limit: number; wanted?: string; onPress: () => void }) {
+function DishTile({ r, n, w: tileW, artH = 999, limit, wanted = '', onPress, row }: { r: Suggestion; n: number; w: number; artH?: number; limit: number; wanted?: string; onPress: () => void; row?: boolean }) {
   const detour = !!wanted && !!r.cuisine && r.cuisine.toLowerCase() !== wanted.toLowerCase();
-  const ah = Math.min(Math.round(tileW * 0.75), artH);
+  // am Handy: Zeichnung links, Text rechts, Rezepte untereinander
+  const ah = row ? 84 : Math.min(Math.round(tileW * 0.75), artH);
+  const L = row ? { textAlign: 'left' as const } : undefined;
   const over = limit > 0 && r.timeMinutes > limit;
   const press = usePressScale();
   const hv = useHover();
@@ -1843,7 +1887,7 @@ function DishTile({ r, n, w: tileW, artH = 999, limit, wanted = '', onPress }: {
       accessibilityRole="button"
       accessibilityLabel={`${r.name}, Zubereitung öffnen`}
     >
-      <Animated.View style={[s.tile, { width: tileW, flex: 1, transform: [{ scale: press.scale }, { translateY: lift }] }]}>
+      <Animated.View style={[s.tile, row && { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }, { width: tileW, flex: 1, transform: [{ scale: press.scale }, { translateY: lift }] }]}>
         <Animated.View
           style={{
             transform: [
@@ -1854,28 +1898,31 @@ function DishTile({ r, n, w: tileW, artH = 999, limit, wanted = '', onPress }: {
         >
           <DishArt kind={r.dish} width={Math.round(ah / 0.75)} height={ah} />
         </Animated.View>
-        <Text style={s.part}>Rezept {String(n).padStart(2, '0')}</Text>
-        <Text style={[s.tileName, HYPHENS]} numberOfLines={tileW >= 300 ? 2 : tileW >= 220 ? 3 : 4} ellipsizeMode="tail">
+        <View style={row ? { flex: 1, alignItems: 'flex-start' } : { alignItems: 'center', flex: 1, alignSelf: 'stretch' }}>
+        <Text style={[s.part, L]}>Rezept {String(n).padStart(2, '0')}</Text>
+        <Text style={[s.tileName, HYPHENS, L, row && { fontSize: 22, lineHeight: 24 }]} numberOfLines={row ? 2 : tileW >= 300 ? 2 : tileW >= 220 ? 3 : 4} ellipsizeMode="tail">
           {r.name.toUpperCase()}
         </Text>
-        <Text style={s.tileMeta} numberOfLines={1}>
+        <Text style={[s.tileMeta, L]} numberOfLines={1}>
           <Text style={over ? { color: C.red } : undefined}>
             {r.timeMinutes} Minuten
           </Text>{' '}
           · {r.cuisine}
         </Text>
         {r.missing.length > 0 && (
-          <Text style={[s.tileMeta, { fontFamily: F.italic }]} numberOfLines={1}>
+          <Text style={[s.tileMeta, { fontFamily: F.italic }, L]} numberOfLines={1}>
             <Text style={{ color: C.red }}>fehlt:</Text> {r.missing.join(', ')}
           </Text>
         )}
         {detour && (
-          <Text style={[s.tileMeta, { fontFamily: F.italic }]} numberOfLines={2}>
+          <Text style={[s.tileMeta, { fontFamily: F.italic }, L]} numberOfLines={2}>
             Ein kleiner Abstecher, passt aber gut.
           </Text>
         )}
-        <View style={{ flex: 1 }} />
-        <Animated.Text style={[s.tileOpen, { transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }]}>Rezept ansehen →</Animated.Text>
+        {!row && <View style={{ flex: 1 }} />}
+        {!row && <Animated.Text style={[s.tileOpen, { transform: [{ translateX: hv.v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] }]}>Rezept ansehen →</Animated.Text>}
+        </View>
+        {row && <Text style={{ color: C.red, fontSize: 18 }}>→</Text>}
       </Animated.View>
     </Pressable>
   );
@@ -1925,7 +1972,7 @@ function RecipeDetail({
   // niedriges Mac-Fenster: „Jetzt kochen“ bleibt wie am iPhone unten stehen, die Zeichnung wird kleiner
   const short = wide && lay.height < 880;
   const bar = !wide || short;
-  const artW = wide ? (lay.height < 700 ? 190 : short ? 240 : 300) : Math.min(lay.inner, 340);
+  const artW = wide ? (lay.height < 700 ? 190 : short ? 240 : 300) : Math.min(lay.inner, lay.height < 700 ? 220 : lay.height < 800 ? 280 : 340);
   const no = String(n).padStart(2, '0');
   const cookRef = useRef(false);
   cookRef.current = cooking;

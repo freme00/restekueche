@@ -282,6 +282,25 @@ const DB: LocalRecipe[] = [
     ],
   },
   {
+    name: 'Bauernfrühstück', cuisine: 'deutsch', time: 20,
+    required: ['kartoffel', 'ei'], optional: ['zwiebel', 'speck', 'schinken', 'paprika', 'schnittlauch', 'gurke'], basics: ['Öl', 'Salz', 'Pfeffer'],
+    steps: [
+      'Kartoffeln (am besten gekocht vom Vortag) in Scheiben schneiden, pro Person etwa 200 g. Rohe Kartoffeln vorher 10 Minuten in Salzwasser vorkochen.',
+      'In Öl 8 Minuten goldbraun braten. Zwiebel und Speck, falls da, in Würfeln die letzten 3 Minuten mitbraten.',
+      'Pro Person 2 Eier verquirlen, salzen, pfeffern, darübergießen und bei kleiner Hitze 3 Minuten stocken lassen.',
+      'Mit Gurke oder Schnittlauch servieren, falls da.',
+    ],
+  },
+  {
+    name: 'Rührei mit Speck und Zwiebeln', cuisine: 'deutsch', time: 10,
+    required: ['ei'], optional: ['speck', 'schinken', 'zwiebel', 'frühlingszwiebel', 'tomate', 'käse', 'pilze', 'brot', 'schnittlauch'], basics: ['Öl', 'Salz', 'Pfeffer'],
+    steps: [
+      'Speck oder Schinken und Zwiebel, falls da, klein schneiden und in wenig Öl 3 Minuten anbraten.',
+      'Pro Person 2 bis 3 Eier verquirlen, salzen, pfeffern und dazugeben.',
+      'Bei kleiner Hitze langsam rühren, bis die Eier gerade gestockt sind (2 bis 3 Minuten). Mit Brot servieren, falls da.',
+    ],
+  },
+  {
     name: 'Herzhafte Pfannkuchen', cuisine: 'deutsch', time: 20,
     required: ['ei', 'milch'], optional: ['käse', 'schinken', 'spinat', 'pilze'], basics: ['Mehl', 'Salz', 'Öl'],
     steps: [
@@ -635,6 +654,15 @@ function wishFit(r: LocalRecipe, wish: string): number {
  * Mit `wish` zählt nur der Name: dann darf beliebig viel fehlen, es steht ehrlich unter „fehlt“.
  */
 export function matchLocal(pantry: string[], opts: MatchOptions): Suggestion[] {
+  const strict = matchStrict(pantry, opts);
+  // Passt kaum etwas in die Zeit, lieber ein etwas längeres Gericht zeigen, das die Reste wirklich verwertet
+  const thin = !opts.wish?.trim() && !!opts.maxMinutes && pantry.length >= 2 && !strict.some((r) => !r.missing.length && r.used.length >= Math.min(2, pantry.length));
+  if (!thin) return strict;
+  const more = matchStrict(pantry, { ...opts, maxMinutes: opts.maxMinutes! + 15 }).filter((r) => r.timeMinutes > opts.maxMinutes! && r.used.length >= 2);
+  return [...more.slice(0, 2), ...strict].slice(0, opts.limit ?? 6);
+}
+
+function matchStrict(pantry: string[], opts: MatchOptions): Suggestion[] {
   const wish = opts.wish?.trim() ?? '';
   const persons = opts.persons ?? 2;
   const inPantry = (x: string) => hasIngredient(pantry, x);

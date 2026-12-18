@@ -119,11 +119,16 @@ export function timerPurpose(step: string, ingredients: string[], no = 0): strin
   const earlier = sentences.slice(0, si).join(' ');
   const real = (txt: string) => ingredients.find((i) => !BASICS.test(cleanIngredient(i)) && mentions(txt, i));
   const ing = real(lead) ?? real(earlier) ?? ingredients.find((i) => mentions(lead, i));
-  const name = ing ? cleanIngredient(ing) : '';
+  // kurz halten: Zutat nur mit dem Hauptwort ("Kartoffeln" statt "festkochende Kartoffeln")
+  const name = ing ? cleanIngredient(ing).split(/\s+/).slice(-1)[0] : '';
   const inVerb = name && verb.toLowerCase().includes(name.toLowerCase());
   const label = (name && !inVerb ? `${name} ${verb}` : verb).trim();
   const out = label.charAt(0).toUpperCase() + label.slice(1);
-  return out.length > 30 ? out.slice(0, 29).trimEnd() + '…' : out;
+  if (out.length <= 26) return out;
+  // zu lang: nur erstes und letztes Wort ("Kartoffeln … garen"), nie mitten im Wort kürzen
+  const ws = out.split(' ');
+  const short = ws.length > 1 ? `${ws[0]} ${ws[ws.length - 1]}` : out.slice(0, 25) + '…';
+  return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
 function cleanIngredient(x: string): string {

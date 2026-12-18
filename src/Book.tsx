@@ -228,6 +228,17 @@ export function BookPage({
   const { width } = useWindowDimensions();
   const wide = width >= 860;
   const pad = wide ? 48 : 22;
+  // zuletzt herausgenommenes Gericht, zum Zurücklegen
+  const [undo, setUndo] = useState<{ b: BookEntry; i: number } | null>(null);
+  useEffect(() => {
+    if (!visible) setUndo(null);
+  }, [visible]);
+  const removeEntry = (b: BookEntry) => {
+    const i = book.findIndex((x) => x.name === b.name);
+    if (i < 0) return;
+    setUndo({ b, i });
+    onChange(book.filter((_, j) => j !== i));
+  };
   const favs = book.filter((b) => b.fav).sort((a, b) => (b.rating ?? 2) - (a.rating ?? 2) || (b.cooked.at(-1) ?? 0) - (a.cooked.at(-1) ?? 0));
   const cooked = book.filter((b) => !b.fav && b.cooked.length).sort((a, b) => (b.cooked.at(-1) ?? 0) - (a.cooked.at(-1) ?? 0));
   return (
@@ -258,13 +269,21 @@ export function BookPage({
                 <Text style={st.empty}>Tipp bei einem Rezept auf das Herz, dann landet es hier. Was du kochst, schreibt sich von selbst ein.</Text>
               </View>
             )}
+            {undo && (
+              <View style={st.undoRow}>
+                <Text style={[st.rowMeta, { flex: 1 }]}>„{undo.b.name}“ ist aus dem Kochbuch.</Text>
+                <Hov onPress={() => { const next = [...book]; next.splice(Math.min(undo.i, next.length), 0, undo.b); onChange(next); setUndo(null); }} hitSlop={8} hoverStyle={{ opacity: 0.6 }} accessibilityRole="button">
+                  <Text style={st.link}>Rückgängig</Text>
+                </Hov>
+              </View>
+            )}
             {favs.length > 0 && <Text style={st.part}>Lieblingsrezepte</Text>}
             {favs.map((b, i) => (
-              <BookRow key={b.name} b={b} i={i} onOpen={() => onOpen(b.r)} onChange={(x) => onChange(x(book))} />
+              <BookRow key={b.name} b={b} i={i} onOpen={() => onOpen(b.r)} onChange={(x) => onChange(x(book))} onRemove={() => removeEntry(b)} />
             ))}
             {cooked.length > 0 && <Text style={st.part}>Schon gekocht</Text>}
             {cooked.map((b, i) => (
-              <BookRow key={b.name} b={b} i={i} onOpen={() => onOpen(b.r)} onChange={(x) => onChange(x(book))} />
+              <BookRow key={b.name} b={b} i={i} onOpen={() => onOpen(b.r)} onChange={(x) => onChange(x(book))} onRemove={() => removeEntry(b)} />
             ))}
           </View>
         </ScrollView>
@@ -273,7 +292,7 @@ export function BookPage({
   );
 }
 
-function BookRow({ b, i, onOpen, onChange }: { b: BookEntry; i: number; onOpen: () => void; onChange: (f: (book: BookEntry[]) => BookEntry[]) => void }) {
+function BookRow({ b, i, onOpen, onChange, onRemove }: { b: BookEntry; i: number; onOpen: () => void; onChange: (f: (book: BookEntry[]) => BookEntry[]) => void; onRemove: () => void }) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(b.note ?? '');
   const last = b.cooked.at(-1);
@@ -313,6 +332,9 @@ function BookRow({ b, i, onOpen, onChange }: { b: BookEntry; i: number; onOpen: 
             accessibilityLabel={`Notiz zu ${b.name}`}
             autoFocus
           />
+          <Hov onPress={onRemove} hitSlop={8} hoverStyle={{ opacity: 0.6 }} accessibilityRole="button" style={{ marginTop: 10, alignSelf: 'flex-start' }}>
+            <Text style={[st.link, { color: C.mut }]}>Aus dem Kochbuch nehmen</Text>
+          </Hov>
         </View>
       )}
     </FadeIn>
@@ -368,6 +390,7 @@ export function SecretBox({ visible, secrets, onChange, onClose }: { visible: bo
 }
 
 const st = StyleSheet.create({
+  undoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: C.blush, borderRadius: 10 },
   round: { width: 44, height: 44, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
   rateBtn: { padding: 4 },
   rateWord: { fontFamily: F.italic, fontSize: 15, color: C.mut },
