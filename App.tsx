@@ -842,8 +842,7 @@ function Main() {
 
             {step === 1 && (
               <>
-                <Section first n="Zweiter Gang" title="Wonach ist dir heute?" big />
-                <Text style={s.note}>Du wählst, ich koch’s dir.</Text>
+                <Section first title="Wonach ist dir heute?" big />
                 <View style={[s.list, wide && s.listWide]}>
                   {CUISINES.map((c) => (
                     <Row
@@ -1230,12 +1229,12 @@ function HomeHero({ h }: { h: number }) {
   );
 }
 
-function Section({ n, title, big, first, left }: { n: string; title: string; big?: boolean; first?: boolean; left?: boolean }) {
+function Section({ n, title, big, first, left }: { n?: string; title: string; big?: boolean; first?: boolean; left?: boolean }) {
   const { width, height } = useWindowDimensions();
   const k = Math.max(0.72, fitScale(width, height));
   return (
     <View style={[s.sectionWrap, first && s.sectionFirst, k < 1 && { marginTop: first ? 14 * k : 30 * k, paddingTop: first ? 4 : 16 * k }, left && { alignItems: 'flex-start' }]}>
-      <Text style={[s.part, left && { textAlign: 'left' }]}>{n}</Text>
+      {!!n && <Text style={[s.part, left && { textAlign: 'left' }]}>{n}</Text>}
       <Text
         accessibilityRole="header"
         aria-level={2}
