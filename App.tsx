@@ -41,6 +41,9 @@ import { FridgeCamera } from './src/Camera';
 import { amountLabel, convertAmount, guessUnit, joinAmount, plainName, splitAmount, startValue, stepAmount, UNITS } from './src/amounts';
 import { BTN, C, F, HAIRLINE } from './src/theme';
 
+// Fenster über der App: im Artefakt liegen sie über der ganzen Fläche, also Ränder von Kerbe und Leiste freihalten
+const MODAL_EDGES = (Platform.OS === 'web' ? ['top', 'bottom'] : ['bottom']) as ('top' | 'bottom')[];
+
 const TIMES = [
   { v: 20, l: 'Schnell', d: 'bis 20 Minuten' },
   { v: 40, l: 'Entspannt', d: 'bis 40 Minuten' },
@@ -1678,7 +1681,7 @@ function Sheet({ visible, onClose, persons, setPersons, basics, setBasics, tools
       </Animated.View>
       <Animated.View {...pan.panHandlers} style={[s.sheet, { transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [600, 0] }), drag) }] }]}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }} scrollEventThrottle={16} onScroll={(e) => (top.current = e.nativeEvent.contentOffset.y <= 0)} contentContainerStyle={{ paddingBottom: 30 }}>
+          <SafeAreaView edges={['bottom']}><ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }} scrollEventThrottle={16} onScroll={(e) => (top.current = e.nativeEvent.contentOffset.y <= 0)} contentContainerStyle={{ paddingBottom: 30 }}>
             <Pressable onPress={onClose} style={{ alignItems: 'center', paddingVertical: 10 }} accessibilityLabel="Zettel schließen" hitSlop={8}>
               <View style={s.sheetGrip} />
             </Pressable>
@@ -1702,7 +1705,7 @@ function Sheet({ visible, onClose, persons, setPersons, basics, setBasics, tools
             <Hov onPress={onClose} style={[BTN.ghost, { alignSelf: 'center', marginTop: 18 }]} hoverStyle={{ backgroundColor: C.blush }} accessibilityRole="button">
               <Text style={BTN.ghostText}>Fertig</Text>
             </Hov>
-          </ScrollView>
+          </ScrollView></SafeAreaView>
         </KeyboardAvoidingView>
       </Animated.View>
     </Modal>
@@ -1914,7 +1917,7 @@ function RecipeDetail({
   return (
     <Modal visible={!!rIn} animationType={reduceMotion() ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => (cookRef.current ? setCooking(false) : onClose())}>
       {r && (
-        <View style={{ flex: 1, backgroundColor: C.bg }} accessibilityLabel={`Rezept: ${r.name}`}>
+        <SafeAreaView edges={MODAL_EDGES} style={{ flex: 1, backgroundColor: C.bg }} accessibilityLabel={`Rezept: ${r.name}`}>
           <View style={[{ flex: 1 }, hidden && Platform.OS === 'web' && ({ visibility: 'hidden' } as any)]}>
           <ScrollView key={r.name + n} contentContainerStyle={[s.page, { paddingTop: 0, paddingBottom: bar ? 32 : 56, paddingHorizontal: lay.pad }]}>
             <View style={[CENTER, wide && s.dCols, short && { paddingTop: 28 }]}>
@@ -2071,7 +2074,7 @@ function RecipeDetail({
               </View>
             )}
           />
-        </View>
+        </SafeAreaView>
       )}
     </Modal>
   );

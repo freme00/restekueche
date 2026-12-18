@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { DishArt } from './DishArt';
 import { FadeIn, Hov, ND, reduceMotion } from './motion';
 import type { Suggestion } from './recipes';
@@ -231,7 +232,7 @@ export function BookPage({
   const cooked = book.filter((b) => !b.fav && b.cooked.length).sort((a, b) => (b.cooked.at(-1) ?? 0) - (a.cooked.at(-1) ?? 0));
   return (
     <Modal visible={visible} animationType={reduceMotion() ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <SafeAreaView edges={Platform.OS === 'web' ? ['top', 'bottom'] : ['bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 48 }}>
           <View style={st.center}>
             <View style={st.head}>
@@ -267,7 +268,7 @@ export function BookPage({
             ))}
           </View>
         </ScrollView>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
