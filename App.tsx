@@ -178,6 +178,8 @@ function Main() {
   const [cookbook, setCookbook] = useState<BookEntry[]>([]);
   const [bookOpen, setBookOpen] = useState<Suggestion | null>(null);
   const [bookVisible, setBookVisible] = useState(false);
+  // am Handy: Vorratsschränkchen und Küchenhelfer erst auf Wunsch zeigen
+  const [extrasOpen, setExtrasOpen] = useState(false);
   const [rescued, setRescued] = useState(0);
   const [secrets, setSecrets] = useState<string[]>([]);
   const [secretsShown, setSecretsShown] = useState(0);
@@ -708,7 +710,7 @@ function Main() {
                 <View style={wide ? [s.colRight, { paddingTop: 0, paddingBottom: 32 }] : undefined} onLayout={(e) => (rightY.current = e.nativeEvent.layout.y)}>
 
                 <View onLayout={(e) => (inputY.current = e.nativeEvent.layout.y)}>
-                {shortPhone ? <View style={{ height: 18 }} /> : <Section n="Erster Gang" title="Die letzten Schätze" left={wide} first={wide} />}
+                {!wide ? <View style={{ height: shortPhone ? 18 : 26 }} /> : <Section n="Erster Gang" title="Die letzten Schätze" left={wide} first={wide} />}
                 <View style={s.addRow}>
                   <TextInput
                     style={[s.input, { flex: 1, minWidth: 0, width: 10 }, inputFocus && s.inputFocus]}
@@ -780,7 +782,7 @@ function Main() {
                 {pantry.length > 0 && !editKey && !soonEntries.length && (
                   <Text style={[s.empty, { marginTop: 8, fontSize: 13 }, wide && { textAlign: 'left' }]}>Tipp einen Rest an: Menge oder „muss bald weg“.</Text>
                 )}
-                <UsualChips usual={usual} pantry={pantry} onAdd={addUsual} onForget={(k) => setUsual((u) => { const n = { ...u }; delete n[k]; return n; })} wide={wide} />
+                <UsualChips usual={usual} pantry={pantry} onAdd={addUsual} onForget={(k) => setUsual((u) => { const n = { ...u }; delete n[k]; return n; })} wide={wide} max={wide ? 12 : 6} />
                 <View accessibilityLiveRegion="polite">
                   {flash.length > 0 && <Text style={[s.empty, s.say, wide && { textAlign: 'left' }]}>Schon im Körbchen: {flash.join(', ')}.</Text>}
                   {ask && <Text style={[s.empty, s.say, wide && { textAlign: 'left' }]}>Was denn genau? Schreib die Zutat dazu, z. B. 3 Eier.</Text>}
@@ -794,7 +796,7 @@ function Main() {
                 )}
                 {pantry.length > 0 && (
                   <Hov onPress={clearAll} style={[s.linkBtn, { alignSelf: wide ? 'flex-start' : 'center' }, wide && { marginLeft: -6 }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
-                    <Text style={s.link}>Körbchen leeren</Text>
+                    <Text style={wide ? s.link : s.toolsLink}>Körbchen leeren</Text>
                   </Hov>
                 )}
                 </View>
@@ -826,8 +828,34 @@ function Main() {
                   </Hov>
                 </View>
 
-                <Basics items={basics} onChange={setBasics} onOpen={showEnd} tight={lay.hs < 0.8} />
-                <Tools items={tools} onChange={setTools} onOpen={showEnd} />
+                {wide || extrasOpen ? (
+                  <>
+                    <Basics items={basics} onChange={setBasics} onOpen={showEnd} tight={lay.hs < 0.8} />
+                    <Tools items={tools} onChange={setTools} onOpen={showEnd} />
+                    {!wide && (
+                      <Hov onPress={() => setExtrasOpen(false)} style={[s.linkBtn, { alignSelf: 'center' }]} hitSlop={8} hoverStyle={{ opacity: 0.6 }}>
+                        <Text style={s.toolsLink}>zuklappen</Text>
+                      </Hov>
+                    )}
+                  </>
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      setExtrasOpen(true);
+                      showEnd();
+                    }}
+                    style={s.extras}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: false }}
+                    accessibilityLabel="Vorratsschränkchen und Küchenhelfer ansehen"
+                  >
+                    <Text style={s.toolsLine} numberOfLines={1}>
+                      <Text style={s.toolsLabel}>Schränkchen & Küchenhelfer: </Text>
+                      {[...basics, ...tools].join(', ') || 'nur Wasser, Messer und Brett'}
+                    </Text>
+                    <Text style={s.toolsLink}>ansehen</Text>
+                  </Pressable>
+                )}
                 </View>
               </View>
             )}
@@ -1559,14 +1587,16 @@ function AmountEditor({ entry, lastUnit, onChange, onDone, wide, soon, age, onSo
  * Was schon öfter im Körbchen lag, zum schnellen Antippen (wie die Küchenhelfer).
  * „aufräumen“ zeigt ein × an jedem Kärtchen, damit man Einträge vergessen kann.
  */
-function UsualChips({ usual, pantry, onAdd, onForget, wide }: { usual: Record<string, UsualItem>; pantry: string[]; onAdd: (key: string) => void; onForget: (key: string) => void; wide: boolean }) {
+function UsualChips({ usual, pantry, onAdd, onForget, wide, max = 12 }: { usual: Record<string, UsualItem>; pantry: string[]; onAdd: (key: string) => void; onForget: (key: string) => void; wide: boolean; max?: number }) {
   const [tidy, setTidy] = useState(false);
+  const [more, setMore] = useState(false);
   const inBasket = new Set(pantry.map(normalize));
   const list = Object.entries(usual)
     .filter(([k]) => !inBasket.has(k))
     .sort(([, a], [, b]) => b.count - a.count || b.last - a.last)
     .slice(0, 12);
   if (!list.length) return null;
+  const shown = more || tidy ? list : list.slice(0, max);
   return (
     <View style={[s.usual, !wide && { alignItems: 'center' }]}>
       <View style={s.toolsHead}>
@@ -1578,7 +1608,7 @@ function UsualChips({ usual, pantry, onAdd, onForget, wide }: { usual: Record<st
         </Hov>
       </View>
       <View style={[s.toolChips, !wide && { justifyContent: 'center' }]}>
-        {list.map(([k, u]) => (
+        {shown.map(([k, u]) => (
           <Hov key={k} style={[s.toolChip, tidy && { borderStyle: 'dashed' }]} hoverStyle={{ borderColor: C.red }}
             onPress={() => (tidy ? onForget(k) : onAdd(k))}
             accessibilityLabel={tidy ? `${u.name} vergessen` : `${u.name} ins Körbchen`}>
@@ -1588,6 +1618,11 @@ function UsualChips({ usual, pantry, onAdd, onForget, wide }: { usual: Record<st
             </Text>
           </Hov>
         ))}
+        {shown.length < list.length && (
+          <Hov style={[s.toolChip, { borderStyle: 'dashed' }]} hoverStyle={{ borderColor: C.red }} onPress={() => setMore(true)} accessibilityLabel="Mehr anzeigen">
+            <Text style={[s.toolChipText, { color: C.mut }]}>noch {list.length - shown.length} …</Text>
+          </Hov>
+        )}
       </View>
     </View>
   );
@@ -2282,6 +2317,7 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 10,
   },
+  extras: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 6 },
   persons: {
     flexDirection: 'row',
     alignItems: 'center',
