@@ -711,7 +711,7 @@ function Main() {
                 <View style={wide ? [s.colRight, { paddingTop: 0, paddingBottom: 32 }] : undefined} onLayout={(e) => (rightY.current = e.nativeEvent.layout.y)}>
 
                 <View onLayout={(e) => (inputY.current = e.nativeEvent.layout.y)}>
-                {!wide ? <View style={{ height: shortPhone ? 18 : 26 }} /> : <Section n="Erster Gang" title="Die letzten Schätze" left={wide} first={wide} />}
+                {!wide ? <View style={{ height: shortPhone ? 18 : 26 }} /> : <Section title="Die letzten Schätze" left={wide} first={wide} />}
                 <View style={s.addRow}>
                   <TextInput
                     style={[s.input, { flex: 1, minWidth: 0, width: 10 }, inputFocus && s.inputFocus]}
@@ -864,7 +864,7 @@ function Main() {
 
             {step === 2 && (
               <>
-                <Section first n="Dritter Gang" title="Wie eilig hat’s der Hunger?" big />
+                <Section first title="Wie eilig hat’s der Hunger?" big />
                 <Text style={s.note}>
                   {`${pantry.length} ${pantry.length === 1 ? 'Zutat' : 'Zutaten'} · ${cuisineName}`}
                 </Text>
@@ -902,7 +902,7 @@ function Main() {
 
             {step === 3 && (
               <>
-                {!(lay.height < (busy ? 700 : 780) && wide) && !(busy && lay.height < 700) && !shortPhone && <Section first n="Hauptgang" title="Heute gibt’s …" big />}
+                {!(lay.height < (busy ? 700 : 780) && wide) && !(busy && lay.height < 700) && !shortPhone && <Section first title="Heute gibt’s …" big />}
                 <View style={s.metaBar}>
                   <Text style={s.metaCell}>
                     {persons} {persons === 1 ? 'Person' : 'Personen'}
