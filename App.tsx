@@ -800,33 +800,49 @@ function Main() {
                   </Hov>
                 )}
                 </View>
+                {wide ? (
                 <View style={[s.persons, lay.hs < 0.8 && { marginTop: 10 }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.basicsTitle}>WER ISST MIT?</Text>
-                    <Text style={s.basicsList}>{persons === 1 ? 'Nur für mich.' : `Für uns ${['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons]}.`}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.basicsTitle}>WER ISST MIT?</Text>
+                      <Text style={s.basicsList}>{persons === 1 ? 'Nur für mich.' : `Für uns ${['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons]}.`}</Text>
+                    </View>
+                    <Hov hoverStyle={s.roundHover}
+                      style={[s.stepper, persons <= 1 && { opacity: 0.35 }]}
+                      disabled={persons <= 1}
+                      onPress={() => setPersons((n) => Math.max(1, n - 1))}
+                      accessibilityLabel="Eine Person weniger"
+                      hitSlop={6}
+                    >
+                      <Text style={s.stepperText}>−</Text>
+                    </Hov>
+                    <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>
+                      {persons}
+                    </Text>
+                    <Hov hoverStyle={s.roundHover}
+                      style={[s.stepper, persons >= 8 && { opacity: 0.35 }]}
+                      disabled={persons >= 8}
+                      onPress={() => setPersons((n) => Math.min(8, n + 1))}
+                      accessibilityLabel="Eine Person mehr"
+                      hitSlop={6}
+                    >
+                      <Text style={s.stepperText}>+</Text>
+                    </Hov>
                   </View>
-                  <Hov hoverStyle={s.roundHover}
-                    style={[s.stepper, persons <= 1 && { opacity: 0.35 }]}
-                    disabled={persons <= 1}
-                    onPress={() => setPersons((n) => Math.max(1, n - 1))}
-                    accessibilityLabel="Eine Person weniger"
-                    hitSlop={6}
-                  >
-                    <Text style={s.stepperText}>−</Text>
-                  </Hov>
-                  <Text style={s.personsNo} accessibilityLabel={`${persons} Personen`}>
-                    {persons}
-                  </Text>
-                  <Hov hoverStyle={s.roundHover}
-                    style={[s.stepper, persons >= 8 && { opacity: 0.35 }]}
-                    disabled={persons >= 8}
-                    onPress={() => setPersons((n) => Math.min(8, n + 1))}
-                    accessibilityLabel="Eine Person mehr"
-                    hitSlop={6}
-                  >
-                    <Text style={s.stepperText}>+</Text>
-                  </Hov>
-                </View>
+                ) : (
+                  <View style={s.personsQuiet}>
+                    <Text style={s.toolsLine} numberOfLines={1}>
+                      <Text style={s.toolsLabel}>Wer isst mit? </Text>
+                      {persons === 1 ? 'Nur ich.' : `Wir ${['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'][persons]}.`}
+                    </Text>
+                    <Hov style={[s.stepperSmall, persons <= 1 && { opacity: 0.35 }]} disabled={persons <= 1} onPress={() => setPersons((n) => Math.max(1, n - 1))} accessibilityLabel="Eine Person weniger" hitSlop={10} hoverStyle={{ opacity: 0.6 }}>
+                      <Text style={s.stepperSmallText}>−</Text>
+                    </Hov>
+                    <Text style={s.personsQuietNo} accessibilityLabel={`${persons} Personen`}>{persons}</Text>
+                    <Hov style={[s.stepperSmall, persons >= 8 && { opacity: 0.35 }]} disabled={persons >= 8} onPress={() => setPersons((n) => Math.min(8, n + 1))} accessibilityLabel="Eine Person mehr" hitSlop={10} hoverStyle={{ opacity: 0.6 }}>
+                      <Text style={s.stepperSmallText}>+</Text>
+                    </Hov>
+                  </View>
+                )}
 
                 {wide || extrasOpen ? (
                   <>
@@ -853,7 +869,7 @@ function Main() {
                       <Text style={s.toolsLabel}>Schränkchen & Küchenhelfer: </Text>
                       {[...basics, ...tools].join(', ') || 'nur Wasser, Messer und Brett'}
                     </Text>
-                    <Text style={s.toolsLink}>ansehen</Text>
+                    <Text style={[s.toolsLink, { color: C.mut }]}>ansehen</Text>
                   </Pressable>
                 )}
                 </View>
@@ -2317,7 +2333,11 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 10,
   },
-  extras: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 6 },
+  extras: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+  personsQuiet: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, marginTop: 18 },
+  personsQuietNo: { fontFamily: F.italic, fontSize: 15, color: C.ink, minWidth: 12, textAlign: 'center' },
+  stepperSmall: { width: 26, height: 26, borderRadius: 999, borderWidth: HAIRLINE, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  stepperSmallText: { fontSize: 15, lineHeight: 17, color: C.mut },
   persons: {
     flexDirection: 'row',
     alignItems: 'center',
