@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { cloudLoad, cloudSave } from './cloud';
 import { CUISINES, type CuisineKey, DISH_KINDS, normalize, type Suggestion } from './recipes';
 
 // Alles bleibt lokal auf dem Gerät.
@@ -184,9 +185,26 @@ export function sanitizeState(raw: unknown): SavedState | null {
 }
 
 export async function loadState(): Promise<SavedState | null> {
+  let local: Record<string, unknown> | null = null;
   try {
     const raw = await AsyncStorage.getItem(STATE_KEY);
-    return raw ? sanitizeState(JSON.parse(raw)) : null;
+    local = raw ? JSON.parse(raw) : null;
+  } catch {
+    local = null;
+  }
+  // Im Artefakt zählt der neuere Stand: lokal oder aus der Wolke (z. B. nach einer neuen Version mit leerem Browser-Speicher)
+  const cloud = await cloudLoad();
+  const localAt = local && typeof local.savedAt === 'number' ? local.savedAt : 0;
+  let pick = cloud && (!local || cloud.savedAt > localAt) ? cloud.state : local;
+  // Stand von vor der Wolke (ohne Zeitstempel): der lokale Stand gilt, das Kochbuch wird mit der Wolke zusammengelegt,
+  // damit nichts verloren geht, egal auf welchem Gerät die neue Version zuerst geöffnet wurde.
+  if (local && !localAt && cloud) {
+    const mine = Array.isArray(local.book) ? (local.book as { name?: unknown }[]) : [];
+    const theirs = Array.isArray(cloud.state.book) ? (cloud.state.book as { name?: unknown }[]) : [];
+    pick = { ...local, book: [...theirs.filter((b) => !mine.some((m) => m?.name === b?.name)), ...mine] };
+  }
+  try {
+    return pick ? sanitizeState(pick) : null;
   } catch {
     return null;
   }
@@ -202,8 +220,10 @@ export async function clearState(): Promise<void> {
 }
 
 export async function saveState(state: SavedState): Promise<void> {
+  const savedAt = Date.now();
+  cloudSave(savedAt, state as unknown as Record<string, unknown>);
   try {
-    await AsyncStorage.setItem(STATE_KEY, JSON.stringify(state));
+    await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ ...state, savedAt }));
   } catch {
     // Speichern ist Komfort; die App funktioniert auch ohne.
   }
