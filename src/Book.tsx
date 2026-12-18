@@ -149,9 +149,6 @@ export function BringButton({ r }: { r: Suggestion }) {
   const text = bringText(r);
   return (
     <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}>
-      <Text style={st.small}>
-        Es fehlt noch: <Text style={{ color: C.red }}>{r.missing.join(', ')}</Text>
-      </Text>
       <Hov
         onPress={async () => {
           const res = await shareText(text);
@@ -169,7 +166,6 @@ export function BringButton({ r }: { r: Suggestion }) {
           <Text style={[BTN.ghostText, { fontSize: 18 }]}>Mitbringen lassen</Text>
         </View>
       </Hov>
-      {!done && <Text style={st.small}>Schickt: „{text}“</Text>}
       {done === 'copied' && <Text style={st.small}>Kopiert! Jetzt nur noch in die Nachricht einfügen.</Text>}
       {done === 'failed' && <Text style={[st.small, { userSelect: 'text' } as any]} selectable>{text}</Text>}
     </View>
