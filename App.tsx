@@ -627,12 +627,7 @@ function Main() {
                 <Heart size={17} on={cookbook.some((b) => b.fav)} />
                 <Text style={[s.tocLabel, { color: C.red }]}>{lay.width < 360 ? 'Kochbuch' : 'Unser Kochbuch'}</Text>
               </Hov>
-              {!wide && (
-                <Hov onPress={() => setSheetOpen(true)} style={[s.tocBtn, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} hoverStyle={{ opacity: 0.65 }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Optionen: Personen, Vorratsschränkchen und Küchenhelfer">
-                  <OptionsIcon />
-                  {lay.width >= 360 && <Text style={[s.tocLabel, { color: C.red }]}>Optionen</Text>}
-                </Hov>
-              )}
+
               {Platform.OS !== 'web' && (
                 <Pressable onPress={() => setSettingsOpen(true)} style={[s.tocBtn, { alignItems: 'flex-end' }]} accessibilityLabel="Einstellungen" hitSlop={8}>
                   <Text style={s.tocLabel}>Einstellungen</Text>
@@ -1034,6 +1029,11 @@ function Main() {
               hoverStyle={{ opacity: 0.6 }}
             >
               <Text style={s.link}>{busy ? 'Abbrechen' : 'Zurück'}</Text>
+            </Hov>
+          ) : step === 0 && !wide ? (
+            <Hov onPress={() => setSheetOpen(true)} style={s.optBtn} hoverStyle={{ opacity: 0.65 }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Optionen: Personen, Vorratsschränkchen und Küchenhelfer">
+              <OptionsIcon size={20} />
+              <Text style={s.link}>Optionen</Text>
             </Hov>
           ) : step === 0 && !canGo ? (
             <Text style={[s.footHint, { flexShrink: 1, textAlign: 'right', marginRight: 16, flex: 1 }]}>Leg erst einen Rest ins Körbchen</Text>
@@ -2401,6 +2401,7 @@ const s = StyleSheet.create({
     borderColor: C.line,
     paddingVertical: 10,
   },
+  optBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingRight: 12 },
   sheetDim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(31,27,23,0.32)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 22, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 18, shadowOffset: { width: 0, height: -4 } },
   sheetGrip: { width: 40, height: 4, borderRadius: 9, backgroundColor: C.mut, opacity: 0.4 },
