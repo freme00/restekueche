@@ -17,12 +17,12 @@ js = js.replace('</script', '<\\/script')
 # iPhone: die Tastatur verkleinert nur die sichtbare Fläche (visualViewport), nicht die Seite.
 # Ohne Anpassung liegt der Fuß mit „Weiter“ hinter der Tastatur und lässt sich nicht erreichen.
 FIT = ('<script>(function(){var v=window.visualViewport;if(!v)return;var d=document.documentElement;'
-       'function fit(){var h=Math.round(v.height)+"px";d.style.height=h;document.body.style.height=h;'
+       'function fit(){var h=Math.round(v.height)+"px";d.style.height=h;'
        'if(window.scrollY||v.offsetTop)window.scrollTo(0,0);}'
        'v.addEventListener("resize",fit);v.addEventListener("scroll",fit);'
        'window.addEventListener("orientationchange",function(){setTimeout(fit,300);});fit();})();</script>\n')
 page = ('<meta charset="utf-8">\n<title>Vicky’s Resteküche</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
-        '<style>html,body{height:100%;background:#F7F0DC}body{overflow:hidden}'
+        '<style>html,body{height:100%;background:#F7F0DC;overflow:hidden;overscroll-behavior:none}'
         '#root{display:flex;height:100%;flex:1}</style>\n'
         '<div id="root"></div>\n' + FIT + '<script>\n' + js + '\n</script>\n')
 open('dist/restekueche-app.html', 'w', encoding='utf-8').write(page)

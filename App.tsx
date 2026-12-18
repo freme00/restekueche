@@ -687,7 +687,7 @@ function Main() {
           </View>
         </View>
 
-        <ScrollView ref={scrollRef} onLayout={(e) => setViewH(e.nativeEvent.layout.height)} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }, wide && (step === 1 || step === 2) && { justifyContent: 'center', paddingBottom: 48 }, wide && step === 0 && { paddingBottom: 0 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} onLayout={(e) => setViewH(e.nativeEvent.layout.height)} contentContainerStyle={[s.page, { paddingHorizontal: lay.pad }, !wide && { paddingBottom: 12 }, wide && (step === 1 || step === 2) && { justifyContent: 'center', paddingBottom: 48 }, wide && step === 0 && { paddingBottom: 0 }]} keyboardShouldPersistTaps="handled">
           <Animated.View style={[CENTER, { opacity: fade, transform: [{ translateX: slide }] }]}>
             {step === 0 && (
               <View style={wide ? s.cols : undefined}>
@@ -1238,7 +1238,7 @@ function Section({ n, title, big, first, left }: { n?: string; title: string; bi
       <Text
         accessibilityRole="header"
         aria-level={2}
-        style={[s.section, BALANCE, left && { textAlign: 'left' }, big && s.sectionBig, k < 1 && { fontSize: Math.round((big ? 42 : 34) * k), lineHeight: Math.round((big ? 44 : 36) * k) }]}
+        style={[s.section, BALANCE, left && { textAlign: 'left' }, big && s.sectionBig, big && width < 860 && { fontSize: 36, lineHeight: 38 }, k < 1 && { fontSize: Math.round((big ? 42 : 34) * k), lineHeight: Math.round((big ? 44 : 36) * k) }]}
       >
         {title.toUpperCase()}
       </Text>
