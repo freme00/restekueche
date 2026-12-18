@@ -1126,6 +1126,8 @@ function Main() {
         onFav={(r) => setCookbook((b) => toggleFav(b, r))}
         onRate={(r, n) => setCookbook((b) => rateDish(b, r, n))}
         onEnd={(r) => {
+          // fertig gekocht: die Wecker dieses Rezepts haben ausgedient
+          timersApi.timers.filter((x) => x.recipe === r.name).forEach((x) => timersApi.remove(x.id));
           setCookbook((b) => markCooked(b, r));
           const n = r.used.length;
           setRescued((x) => x + n);
