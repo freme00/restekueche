@@ -149,6 +149,9 @@ export function BringButton({ r }: { r: Suggestion }) {
   const text = bringText(r);
   return (
     <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}>
+      <Text style={st.small}>
+        Es fehlt noch: <Text style={{ color: C.red }}>{r.missing.join(', ')}</Text>
+      </Text>
       <Hov
         onPress={async () => {
           const res = await shareText(text);
@@ -159,8 +162,14 @@ export function BringButton({ r }: { r: Suggestion }) {
         accessibilityRole="button"
         accessibilityLabel={`Nachricht vorbereiten: ${text}`}
       >
-        <Text style={[BTN.ghostText, { fontSize: 18 }]}>Bringst du was mit?</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Svg width={18} height={18} viewBox="0 0 20 20">
+            <Path d="M2.5 9.6 L17.5 3 L13 17.2 L9.6 11 Z M9.6 11 L17.5 3" stroke={C.red} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" fill="none" />
+          </Svg>
+          <Text style={[BTN.ghostText, { fontSize: 18 }]}>Mitbringen lassen</Text>
+        </View>
       </Hov>
+      {!done && <Text style={st.small}>Schickt: „{text}“</Text>}
       {done === 'copied' && <Text style={st.small}>Kopiert! Jetzt nur noch in die Nachricht einfügen.</Text>}
       {done === 'failed' && <Text style={[st.small, { userSelect: 'text' } as any]} selectable>{text}</Text>}
     </View>

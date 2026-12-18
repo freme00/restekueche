@@ -42,9 +42,9 @@ import { amountLabel, convertAmount, guessUnit, joinAmount, plainName, splitAmou
 import { BTN, C, F, HAIRLINE } from './src/theme';
 
 const TIMES = [
-  { v: 20, l: 'Blitzküche', d: 'in 20 Minuten auf dem Teller' },
-  { v: 40, l: 'Feierabend', d: 'bis 40 Minuten, ganz entspannt' },
-  { v: 0, l: 'Sonntagstopf', d: 'darf ruhig länger blubbern' },
+  { v: 20, l: 'Schnell', d: 'bis 20 Minuten' },
+  { v: 40, l: 'Entspannt', d: 'bis 40 Minuten' },
+  { v: 0, l: 'Ohne Eile', d: 'gern länger' },
 ];
 
 const STEPS = ['Reste', 'Laune', 'Hunger'];
