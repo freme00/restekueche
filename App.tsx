@@ -23,7 +23,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CookMode } from './src/CookMode';
 import { AlarmCard, TimerPill, type TimersApi, useTimers } from './src/Timers';
 import { DishArt } from './src/DishArt';
@@ -72,11 +72,45 @@ export default function App() {
   }
   return (
     <SafeAreaProvider>
-      <Rescue>
-        <Main />
-      </Rescue>
+      <WebInsets>
+        <Rescue>
+          <Main />
+        </Rescue>
+      </WebInsets>
     </SafeAreaProvider>
   );
+}
+
+/**
+ * Ränder für Kerbe/Dynamic Island und Home-Leiste im Artefakt.
+ * Das Artefakt läuft in einem iframe; iOS meldet dort keine Safe-Area (env(...) ist 0). Als
+ * installierte App liegt der iframe aber über dem ganzen Bildschirm, und oben die Uhrzeit, unten die
+ * Home-Leiste verdecken Kopf und Fuß. Dann schätzen wir die Ränder nach der Bildschirmhöhe.
+ */
+function guessIosInsets() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  const nav = window.navigator;
+  const ios = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && (nav.maxTouchPoints ?? 0) > 1);
+  if (!ios) return null;
+  const sh = Math.max(window.screen.height, window.screen.width);
+  const portrait = window.innerHeight > window.innerWidth;
+  // nur wenn die Seite (fast) den ganzen Bildschirm einnimmt
+  if (Math.max(window.innerHeight, window.innerWidth) < sh - 4) return null;
+  const notch = sh >= 812;
+  if (!portrait) return { top: 0, bottom: notch ? 21 : 0, left: notch ? 47 : 0, right: notch ? 47 : 0 };
+  return { top: sh >= 852 ? 59 : notch ? 47 : 20, bottom: notch ? 34 : 0, left: 0, right: 0 };
+}
+
+function WebInsets({ children }: { children: ReactNode }) {
+  const measured = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  if (Platform.OS !== 'web') return <>{children}</>;
+  const g = guessIosInsets();
+  const ins = g
+    ? { top: Math.max(measured.top, g.top), bottom: Math.max(measured.bottom, g.bottom), left: Math.max(measured.left, g.left), right: Math.max(measured.right, g.right) }
+    : measured;
+  void width; void height; // bei Drehung neu schätzen
+  return <SafeAreaInsetsContext.Provider value={ins}>{children}</SafeAreaInsetsContext.Provider>;
 }
 
 /** Notausgang: Geht beim Zeichnen etwas schief, bleibt kein leeres Fenster, sondern ein freundlicher Neustart. */
