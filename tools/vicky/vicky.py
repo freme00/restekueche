@@ -18,12 +18,6 @@ def necklace():
     d.ink(s, 2.3, '#5E6468', var=.05); d.ink(s, 1.35, '#E4E8EA', var=.05)
     for i, (x, y) in enumerate(resample(s, 40)):   # Kettenglieder
         if i % 2: d.fill(D(circle(x, y, .62, n=10)), '#8B9399', .9)
-    d.fill(D(circle(675, 566.4, 5, 5)), '#A8623C', .4, 'filter="url(#b1)"')
-    d.ink(circle(674, 559.4, 1.7), 1.0, '#5E6468', closed=True)
-    h = 4.9; x, y = 674, 565.4
-    p = curve([(x, y-h*.45, 1), (x+h*.38, y-h*.92), (x+h*.92, y-h*.78), (x+h*1.05, y-h*.2), (x+h*.62, y+h*.45), (x, y+h*1.08, 1), (x-h*.62, y+h*.45), (x-h*1.05, y-h*.2), (x-h*.92, y-h*.78), (x-h*.38, y-h*.92)], True)
-    region(p, '#CFD4D8', [([(x+h*.2, y-h), (x+h*1.3, y-h), (x+h*1.3, y+h*1.2), (x, y+h*1.2)], '#8B9399', .7, 'b1'), (D(circle(x-h*.45, y-h*.35, 1.3, .9, -.6)), '#FFFFFF', 1, None)])
-    d.ink(p, 1.2, '#3F4447', closed=True, seed=3)
 
 VEST_L = [(603, 612), (602, 640), (606, 672), (609, 700), (607, 732), (602, 766), (599, 797)]
 VEST_R = [(745, 612), (748, 640), (744, 672), (741, 700), (743, 732), (748, 766), (751, 797)]
