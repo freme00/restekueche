@@ -248,7 +248,7 @@ def mug():
     cx, y = MUG; rx, ry, h, bx = 32, 7.4, 76, 26.5
     # Henkel (links)
     H = curve([(cx-rx+2, y+15), (cx-rx-11, y+13.5), (cx-rx-21, y+20), (cx-rx-25, y+34), (cx-rx-22, y+50), (cx-rx-12, y+61), (cx-rx+5, y+62)])
-    a, l, r = ribbon(H[::6] + [H[-1]], [7.5, 7.5]); region(a, '#D98C80', [([(x, z+1.5) for x, z in l] + r[::-1], '#A9564B', .4, None, 'multiply')]); d.ink(l, 2.1, seed=151); d.ink(r, 2.1, seed=152)
+    a, l, r = ribbon(H[::6] + [H[-1]], [7.5, 7.5]); region(a, '#D98C80', [([(x, z+1.5) for x, z in l] + r[::-1], '#A9564B', .4, None, 'multiply'), (D(circle(650, 653, 10, 6)), '#8E4438', .55, 'b1', 'multiply')]); d.ink(l, 2.1, seed=151); d.ink(r, 2.1, seed=152)
     s = curve([(cx-rx, y, 1), (cx-rx+1.5, y+30), (cx-bx-1, y+h-14), (cx-bx+5, y+h-2.5), (cx-12, y+h+3), (cx, y+h+4), (cx+12, y+h+3), (cx+bx-5, y+h-2.5), (cx+bx+1, y+h-14), (cx+rx-1.5, y+30), (cx+rx, y, 1), (cx+16, y+ry*.88), (cx, y+ry), (cx-16, y+ry*.88)], True)
     region(s, '#EFA79B', [(curve([(cx+rx+4, y), (cx+17, y+6), (cx+16, y+44), (cx+6, y+h+8), (cx+40, y+h+8), (cx+44, y+20)], True), '#C56E62', .55, 'b1', 'multiply'), (curve([(cx-rx+5, y+12), (cx-rx+10, y+13), (cx-bx+6, y+h-18), (cx-bx+2, y+h-20)], True), '#FCE3DA', .9, 'b1'),
                           (rect(cx-40, y+h-10, 80, 20), '#B65F54', .4, 'b3', 'multiply'), (s, '#C56E62', .22, 'mott2', 'multiply'), (s, '#A9564B', .12, 'grain', 'multiply')])
@@ -259,21 +259,11 @@ def mug():
 
 def hand_mug():
     # Ihre rechte Hand von außen: man sieht den Handrücken, die Finger greifen von vorn um den Henkel
-    # und verschwinden dahinter; der Daumen liegt oben auf dem Henkel.
-    wrist = [(598, 703, 1), (606, 696), (612.6, 686.6), (619, 675.4), (625.4, 664.8)]
-    top = [(631, 656.4), (636.4, 650), (641.6, 645.6), (646.8, 642.2), (651, 639.4), (655, 637.4), (659.6, 636.6), (664, 637.6)]
-    low = [(666.8, 640.6), (666.4, 644.4), (663, 647.2), (658.4, 648.6), (654.4, 650.2), (650, 652.8)]
-    th = curve([(619, 675.4), (625.4, 664.8)] + top + low + [(646, 662), (636, 672)], True)
-    region(th, SKIN, [(curve([(668, 641), (665, 643.6), (660, 645), (655, 646.6), (650, 648.8), (645, 651.6), (641, 654.4), (650, 660), (668, 652)], True), SKIN_SH, .75, 'b1', 'multiply'), (curve([(x+.8, y+1.8) for x, y in top[1:5]] + [(x+.8, y+4.2) for x, y in top[1:5]][::-1], True), SKIN_LT, .6, 'b1')])
-    nail = [(656.8, 637.2, 1), (658.4, 639.4), (661.6, 640.8), (664.8, 640.7), (666.4, 639.9, 1), (664, 637.4), (660, 636.5)]
-    d.fill(D(curve(nail, True)), '#EBC0A4'); d.ink(curve(nail[:5]), .85, '#8A4F33', .8, tin=1.5, tout=1)
-    d.ink(curve([(651.6, 641), (652.9, 642.8), (653, 645)]), .75, '#8A4F33', .45, tin=2, tout=2)
-    # Handrücken vom Handgelenk bis über die Knöchel
-    b = curve(wrist + [(632, 658.6), (639, 653.8), (648, 652.6), (650, 664), (648, 682), (645, 698.4), (636, 700), (628.4, 706), (620, 715.4), (609, 726, 1)], True)
+    # und verschwinden dahinter; der Daumen liegt verdeckt hinter der Hand.
+    b = curve([(598, 703, 1), (606, 696), (612.6, 686.6), (619, 675.6), (625, 665.6), (630.6, 658.4), (637, 654.2), (645, 652.8), (650, 664), (648, 682), (645, 698.4), (636, 700), (628.4, 706), (620, 715.4), (609, 726, 1)], True)
     region(b, SKIN, [(curve([(604, 730), (610, 715), (620, 704), (630, 697), (633, 705), (626, 722)], True), SKIN_SH, .5, 'b3', 'multiply'), (D(circle(617, 688, 5, 16, .6)), SKIN_LT, .55, 'b3')])
-    d.ink(curve(wrist + top + low), 2.1, seed=162, tout=5)      # ein Strich vom Handgelenk über den Daumen: so wächst er aus der Hand
-    d.ink(b[min(range(len(b)), key=lambda k: abs(b[k][0]-643)+abs(b[k][1]-698.9)):], 2.2, seed=163, tin=4)
-    d.ink(curve([(643, 653.1), (639, 653.3), (635.4, 654.6), (632.2, 657.6)]), 1.35, tin=1, tout=7)
+    near = lambda x, y: b.index(min(b, key=lambda p: abs(p[0]-x)+abs(p[1]-y)))
+    d.ink(b[:near(640.5, 653.4)], 2.1, seed=162, tout=5); d.ink(b[near(643, 698.9):], 2.2, seed=163, tin=4)
     # Finger: klein, ring, mittel, zeige. Leicht gefächert, unterschiedlich lang; sie gehen ohne Kante aus dem Handrücken hervor
     F = [([(637, 693.4), (643, 693.8), (649.4, 693.2), (654.6, 691.6)], [10, 10, 9.6, 8.8], 0), ([(637, 682.6), (645, 683), (654, 682.2), (660.6, 680.4)], [11.2, 11.2, 10.8, 10], 5),
          ([(637, 671.2), (646, 671.2), (656.6, 670), (664, 668)], [11.6, 11.6, 11.2, 10.4], 5.5), ([(638, 659.4), (646, 658.8), (655.4, 657.4), (662, 655.8)], [12, 11.8, 11.2, 10.2], 6)]
