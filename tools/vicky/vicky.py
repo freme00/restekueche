@@ -123,22 +123,20 @@ def eye(cx, cy, k, m, lookx=.4):
     d.fill(D(circle(ix, iy+r*.46, r*.62, r*.36)), '#A8683C', .75, 'filter="url(#b1)"')
     d.fill(D(circle(ix, iy, r*.5)), '#150B08')
     d.ink(circle(ix, iy, r), 1.2, '#1C0F0A', closed=True, var=.05)
-    d.add(f'<path d="{D(up)}" stroke="#7A5A4C" stroke-width="{f(3.6*k)}" fill="none" opacity=".2"/>')
+    d.add(f'<path d="{D(up)}" stroke="#7A5A4C" stroke-width="{f(3*k)}" fill="none" opacity=".12"/>')
     d.pop()
     d.fill(D(circle(ix+2.4*k, iy-2.6*k, 2.05*k)), '#FFFFFF'); d.fill(D(circle(ix-2.5*k, iy+2.7*k, 1.0*k)), '#FFFFFF', .8)
     d.ink(lo, 1.0, '#7A4229', .75, tin=6, tout=8, seed=int(cx))
-    d.ink(up, 2.9*k, '#23130D', tin=7, tout=1, seed=int(cx)+1, var=.08)
-    # Wimpern außen
-    for a, b, w in ((P(9.6, -3), P(14.4, -6.6), 1.6), (P(11.9, -.8), P(17.2, -3.2), 1.8), (P(6.6, -5.4), P(9.6, -9.4), 1.3)):
-        d.ink(curve([a, ((a[0]+b[0])/2 + m*.8*k, (a[1]+b[1])/2+.5*k), b]), w, '#23130D', tout=5)
+    d.ink(up, 2.2*k, '#2E1A12', tin=8, tout=5, seed=int(cx)+1, var=.08)
+    d.ink(curve([P(11.4, -1.2), P(14, -2.4), P(15.6, -4)]), 1.2, '#2E1A12', .9, tin=1, tout=4)
     # Lidfalte
-    d.ink(curve([P(-9.5, -4.4), P(-4, -8.6), P(2, -9.6), P(8, -7.6), P(11.5, -4.8)]), 1.15, '#8A4F33', .8, tin=5, tout=6, seed=int(cx)+2)
+    d.ink(curve([P(-9.5, -4.4), P(-4, -8.6), P(2, -9.6), P(8, -7.6), P(11.5, -4.8)]), 1.0, '#8A4F33', .6, tin=5, tout=6, seed=int(cx)+2)
 
 def brow(P, seed):
-    s = curve(P, True); d.fill(D(s), '#3E281C', .92)
+    s = curve(P, True); d.fill(D(s), '#4A3122', .85)
     rng = random.Random(seed); c = d.clip(D([(x, y) for x, y in s])); xs = [p[0] for p in s]; x0, x1 = min(xs), max(xs)
     d.push(f'clip-path="url(#{c})"')
-    for i in range(46):
+    for i in range(16):
         x = rng.uniform(x0, x1); y = rng.uniform(383, 397); m = -1 if x < 677 else 1; d.ink([(x, y), (x + m*3, y - 1.8), (x + m*7, y - 2.4)], .9, rng.choice(['#6B4B37', '#24150E']), .5, tin=3, tout=4)
     d.pop()
 
@@ -147,11 +145,11 @@ def head_front():
     c = region(s, SKIN, [(rect(620, 336, 120, 44), '#E0B28C', .55, 'b8'),
         (curve([(716, 380), (722, 410), (718, 436), (706, 456), (690, 472), (672, 481), (676, 492), (720, 480), (742, 430), (738, 372)], True), SKIN_SH, .42, 'b2', 'multiply'),
         (curve([(626, 420), (632, 446), (646, 466), (664, 480), (660, 490), (634, 470), (618, 430)], True), SKIN_SH, .22, 'b2', 'multiply'),
-        (D(circle(643, 428, 13, 9, -.15)), BLUSH, .42, 'b5'), (D(circle(709, 434, 13, 9, .15)), BLUSH, .46, 'b5'), (D(circle(673.5, 431, 9, 6)), BLUSH, .36, 'b3'),
+        (D(circle(643, 428, 14, 9, -.15)), BLUSH, .15, 'b5'), (D(circle(709, 434, 14, 9, .15)), BLUSH, .17, 'b5'), (D(circle(673.5, 431, 9, 6)), BLUSH, .22, 'b3'),
         (D(circle(642, 419, 9, 3.4, -.25)), '#F3D2AE', .6, 'b3'), (D(circle(704, 424, 9, 3.4, .2)), '#F3D2AE', .5, 'b3'), (D(circle(676, 412, 3, 13, .06)), '#F3D2AE', .6, 'b2'),
-        (D(circle(675, 432, 3, 2.4)), '#F9DFC2', .8, 'b1'), (D(circle(674, 478, 9, 4)), '#EBC4A0', .55, 'b3'), (D(circle(674, 467, 8, 2)), '#A8623C', .35, 'b2', 'multiply'),
+        (D(circle(675, 432, 3, 2.2)), '#F3D2AE', .55, 'b1'), (D(circle(674, 478, 9, 4)), '#EBC4A0', .55, 'b3'), (D(circle(674, 467, 8, 2)), '#A8623C', .35, 'b2', 'multiply'),
         (curve([(630, 398), (636, 380), (650, 367), (672, 359.5), (687, 353), (700, 364), (718, 377), (727, 398), (738, 380), (720, 340), (640, 336), (622, 380)], True), '#9A5636', .5, 'b2', 'multiply'),
-        (D(circle(651, 397, 14, 7)), '#B5744D', .32, 'b3', 'multiply'), (D(circle(704, 401.5, 14, 7)), '#B5744D', .32, 'b3', 'multiply'), (s, '#A8623C', .10, 'grain', 'multiply')])
+        (D(circle(651, 395, 13, 5)), '#B5744D', .14, 'b3', 'multiply'), (D(circle(704, 399.5, 13, 5)), '#B5744D', .14, 'b3', 'multiply'), (s, '#A8623C', .10, 'grain', 'multiply')])
     # Kinnlinie
     d.ink(curve(FACE[2:17]), 2.4, seed=121, tin=4, tout=4)
     # Augen und Brauen
@@ -163,12 +161,19 @@ def head_front():
     d.ink(curve([(664.4, 427.5), (662.2, 431.5), (663.2, 435.2), (666.4, 435.6)]), 1.6, '#5E2F1D', .9, tin=5, tout=3, seed=6)
     d.ink(curve([(668, 435.6), (671, 437.8), (674.5, 438.8), (678, 437.6), (681, 435.9)]), 1.9, '#4A2114', tin=3, tout=3, seed=7)
     d.ink(curve([(683.8, 427.8), (686.2, 431.6), (685.4, 435.4), (682.2, 436)]), 1.6, '#5E2F1D', .9, tin=5, tout=3, seed=8)
+    rng = random.Random(7); fr = []   # leichte Sommersprossen auf Nase und Wangen
+    while len(fr) < 50:
+        z = len(fr) % 5
+        x, y = ((rng.gauss(675, 5.5), rng.gauss(421, 6)) if z == 0 else (rng.gauss(650, 9), rng.gauss(424.5, 5.5)) if z < 3 else (rng.gauss(701, 9.5), rng.gauss(429.5, 5.5)))
+        if y < 414 or y > 442 or not 631 < x < 722 or any(math.hypot(x-a, y-b) < 3.3 for a, b in fr): continue
+        if abs(x-662) < 4 and y > 426 or abs(x-686) < 4 and y > 426 or 664 < x < 684 and y > 434: continue
+        fr.append((x, y)); q = rng.uniform(.5, .95); d.fill(D(circle(x, y, q, q*rng.uniform(.8, 1), n=12)), '#9A5A35', round(rng.uniform(.34, .58), 2))
     # Mund: warmes, geschlossenes Lächeln
-    up = curve([(652, 449.4, 1), (658, 449), (664.5, 447.4), (669.5, 446.6), (674, 448.2), (678.6, 446.9), (684, 448.2), (690, 450.4), (695.5, 451.6, 1), (688, 454), (681, 455.6), (674, 456), (666, 454.9), (658, 452.4)], True)
-    lo = curve([(655, 451.4, 1), (661, 457.6), (668, 462), (675, 463), (682.5, 461.6), (689, 457.4), (693.5, 452.6, 1), (681, 455.6), (674, 456), (666, 454.9)], True)
-    d.fill(D(up), '#B9685A'); d.fill(D(lo), '#C97F6C'); d.fill(D(circle(675, 459.2, 5.6, 1.3)), '#EBB39E', .6, 'filter="url(#b1)"')
-    d.ink(curve([(650, 447.6), (653, 449.9), (658, 452.4), (666, 454.9), (674, 456), (681, 455.6), (688, 454), (694.5, 452), (698, 449.2)]), 1.9, '#4A1A14', tin=5, tout=6, seed=9)
-    d.ink(curve([(661, 459.6), (668, 463), (675, 464), (683, 462.4)]), 1.0, '#8F4A3A', .6, tin=5, tout=5)
+    up = curve([(652, 449.4, 1), (658, 449.6), (664.5, 448.4), (669.5, 447.8), (674, 449.2), (678.6, 448.1), (684, 449.2), (690, 450.8), (695.5, 451.6, 1), (688, 454), (681, 455.6), (674, 456), (666, 454.9), (658, 452.4)], True)
+    lo = curve([(655, 451.4, 1), (661, 456.8), (668, 460.8), (675, 461.6), (682.5, 460.4), (689, 456.8), (693.5, 452.6, 1), (681, 455.6), (674, 456), (666, 454.9)], True)
+    d.fill(D(up), '#B9785C', .72); d.fill(D(lo), '#C98A6E', .72)
+    d.ink(curve([(650, 447.6), (653, 449.9), (658, 452.4), (666, 454.9), (674, 456), (681, 455.6), (688, 454), (694.5, 452), (698, 449.2)]), 1.7, '#5A2A1C', tin=5, tout=6, seed=9)
+    d.ink(curve([(664, 460.6), (669, 462.4), (675, 463), (682, 461.8)]), .9, '#8F5038', .5, tin=5, tout=5)
 
 HL_L = [(687, 348.5), (681, 353), (672, 357), (660, 360), (650, 364.5), (641.5, 371), (636.5, 379), (634.5, 388)]
 HL_R = [(687, 348.5), (692, 354.5), (701, 361), (713, 367.5), (721.5, 374), (727, 382), (728.5, 392)]
@@ -234,7 +239,7 @@ MUG = (704, 628)  # Mitte des Becherrands
 def mug():
     cx, y = MUG; rx, ry, h, bx = 32, 7.4, 76, 26.5
     # Henkel (links)
-    H = curve([(cx-rx+2, y+17), (cx-rx-13, y+16), (cx-rx-23, y+24), (cx-rx-25, y+37), (cx-rx-20, y+50), (cx-rx-9, y+57), (cx-rx+5, y+56)])
+    H = curve([(cx-rx+2, y+15), (cx-rx-11, y+13.5), (cx-rx-21, y+20), (cx-rx-25, y+34), (cx-rx-22, y+50), (cx-rx-12, y+61), (cx-rx+5, y+62)])
     a, l, r = ribbon(H[::6] + [H[-1]], [7.5, 7.5]); region(a, '#D98C80', [([(x, z+1.5) for x, z in l] + r[::-1], '#A9564B', .4, None, 'multiply')]); d.ink(l, 2.1, seed=151); d.ink(r, 2.1, seed=152)
     s = curve([(cx-rx, y, 1), (cx-rx+1.5, y+30), (cx-bx-1, y+h-14), (cx-bx+5, y+h-2.5), (cx-12, y+h+3), (cx, y+h+4), (cx+12, y+h+3), (cx+bx-5, y+h-2.5), (cx+bx+1, y+h-14), (cx+rx-1.5, y+30), (cx+rx, y, 1), (cx+16, y+ry*.88), (cx, y+ry), (cx-16, y+ry*.88)], True)
     region(s, '#EFA79B', [(curve([(cx+rx+4, y), (cx+17, y+6), (cx+16, y+44), (cx+6, y+h+8), (cx+40, y+h+8), (cx+44, y+20)], True), '#C56E62', .55, 'b1', 'multiply'), (curve([(cx-rx+5, y+12), (cx-rx+10, y+13), (cx-bx+6, y+h-18), (cx-bx+2, y+h-20)], True), '#FCE3DA', .9, 'b1'),
@@ -244,32 +249,30 @@ def mug():
     region(i, '#B4623B', [(D(circle(cx+4, y+3.4, rx-9, ry-3)), '#D08A55', .8, 'b1'), (rect(cx-40, y-8, 80, 6.5), '#6E331C', .55, 'b1', 'multiply')]); d.ink(i, 1.0, '#7A3A28', closed=True, seed=154); d.ink(o, 2.1, closed=True, seed=155)
     heart(cx-1, y+40, 11.5, 1.5)
 
-def finger(pts, widths, seed, nail=None, tip=True):
-    a, l, r = ribbon(pts, widths)
-    e = curve(pts)[-1]
-    return a, l, r
-
 def hand_mug():
-    # Handrücken mit Daumen; Handgelenk bei (604, 716)
-    s = curve([(597, 704, 1), (606, 697), (613, 687), (620, 675), (629, 664), (640, 655.5), (652, 649), (662, 645.5), (668.5, 646.5), (669.5, 651.5), (664.5, 655.5), (655, 660), (648, 667), (646, 680), (647, 697), (643, 708), (634, 715), (621, 719.5), (608, 726, 1)], True)
-    region(s, SKIN, [(curve([(600, 712), (616, 706), (630, 698), (640, 680), (652, 680), (650, 716), (610, 732)], True), SKIN_SH, .55, 'b3', 'multiply'), (curve([(618, 684), (632, 667), (650, 655), (664, 649), (650, 660), (634, 674), (624, 690)], True), SKIN_LT, .7, 'b2')])
-    k = s.index(min(s, key=lambda p: abs(p[0]-664.5)+abs(p[1]-655.5)))
-    d.ink(s[:k+22], 2.2, seed=161, tout=10)
-    k2 = s.index(min(s, key=lambda p: abs(p[0]-643)+abs(p[1]-708))); d.ink(s[k2:], 2.2, seed=162)
-    # Daumennagel
-    n = curve([(659.5, 648.2), (664, 646.8), (667.4, 648), (666, 651), (661.5, 652)], True); d.fill(D(n), '#EDB9A4'); d.ink(n, .9, '#8A4F33', closed=True, seed=5)
-    # vier Finger um den Henkel, von unten nach oben gezeichnet
-    F = [([(637, 703), (645, 706), (655, 704.5), (662, 702)], [9, 10.4, 9.6, 8.4]), ([(633, 692.5), (642, 695.5), (654, 694), (664, 691.5)], [10, 11.6, 10.8, 9.6]),
-         ([(632, 681), (642, 683.6), (655, 682), (666, 680)], [10, 11.8, 11.2, 10]), ([(634, 669.5), (643, 671.6), (656, 670), (666, 668.6)], [10, 11.6, 11, 9.8])]
+    # Ihre rechte Hand von außen: man sieht den Handrücken, die Finger greifen von vorn um den Henkel
+    # und verschwinden dahinter; der Daumen liegt oben auf dem Henkel.
+    th = curve([(630, 668), (633, 657), (639, 648), (647, 641), (656, 636), (664, 633.6), (669.6, 635), (670.6, 639.4), (667, 643), (660, 645.6), (653, 650), (648, 657), (645, 668)], True)
+    region(th, SKIN, [(curve([(640, 662), (650, 650), (660, 643.5), (672, 640), (672, 650), (650, 670)], True), SKIN_SH, .6, 'b1', 'multiply'), (curve([(638, 653), (648, 643.5), (660, 637.4), (650, 645), (641, 656)], True), SKIN_LT, .6, 'b1')])
+    d.ink(th, 2.0, closed=True, seed=161, press=.15)
+    n = curve([(660.6, 636.2), (665, 634.8), (668.8, 636.2), (667, 638.2), (662.4, 638.6)], True); d.fill(D(n), '#E6B797'); d.ink(n, .8, '#8A4F33', .8, closed=True, seed=5)
+    # Handrücken vom Handgelenk bis über die Knöchel
+    b = curve([(598, 703, 1), (606, 696), (613, 686.5), (620, 675), (627, 664), (633.6, 656), (640, 653), (647, 653), (648, 664), (646, 680), (643, 697.6), (634, 699.4), (627, 707), (619, 716), (609, 726, 1)], True)
+    region(b, SKIN, [(curve([(604, 730), (610, 714), (620, 702), (629, 696), (632, 704), (626, 722)], True), SKIN_SH, .5, 'b3', 'multiply'), (D(circle(617, 688, 5, 16, .6)), SKIN_LT, .55, 'b3')])
+    near = lambda x, y: b.index(min(b, key=lambda p: abs(p[0]-x)+abs(p[1]-y)))
+    d.ink(b[:near(640, 653)], 2.2, seed=162, tout=5); d.ink(b[near(638, 698.8):], 2.2, seed=163, tin=5)
+    # Finger: klein, ring, mittel, zeige (Knöchel → Mittelgelenk am Henkel); sie gehen ohne Kante aus dem Handrücken hervor
+    F = [([(634, 693.4), (641, 693.8), (649, 692.8), (655.5, 690.4)], [10.4, 10.4, 10.2, 9.6]), ([(635, 682.4), (643, 682.6), (653, 681.2), (661, 678.6)], [11.4, 11.6, 11.4, 10.8]),
+         ([(636, 670.6), (645, 670.6), (656, 669.2), (664, 666.8)], [11.6, 11.8, 11.8, 11.2]), ([(637, 659.2), (646, 658.8), (656, 657.2), (663.5, 655.2)], [11.8, 11.8, 11.4, 10.8])]
     for i, (p, w) in enumerate(F):
-        a, l, r = ribbon(p, w); x, y = p[0]; xe, ye = p[-1]
-        sh = [(x-w[0]*.30, y-w[0]*.42), (x-w[0]*.62, y), (x-w[0]*.30, y+w[0]*.42)]
-        tp = [(xe+w[-1]*.30, ye-w[-1]*.40), (xe+w[-1]*.46, ye), (xe+w[-1]*.26, ye+w[-1]*.42)]
-        up, lo = r, l   # r = obere Kante
-        o = curve(up[::8] + [up[-1]] + tp + lo[::-1][::8] + [lo[0]] + sh[::-1], True)
-        region(o, SKIN, [(rect(xe-9, ye-12, 22, 24), '#9A5636', .6, 'b2', 'multiply'), (curve([(x-6, y+2), (x+8, y+5), (xe, ye+3.4), (xe, ye+8), (x-8, y+10)], True), SKIN_SH, .6, 'b1', 'multiply'), (D(circle(x+7, y-1.6, 6, 2)), SKIN_LT, .8, 'b1')])
-        d.ink(o, 1.8, closed=True, seed=170+i, press=.2)
-        d.ink(curve([(x+3.4, y-2.4), (x+2.4, y+.2), (x+3.4, y+2.8)]), .9, '#8A4F33', .6, tin=2, tout=2)
+        a, l, r = ribbon(p, w); c = curve(p); e, e2 = c[-1], c[-5]; an = math.atan2(e[1]-e2[1], e[0]-e2[0]); w1 = w[-1]; x0 = p[0][0]
+        tp = [(e[0]+math.cos(an+q)*w1*k, e[1]+math.sin(an+q)*w1*k) for q, k in ((-1.1, .52), (-.6, .53), (0, .5), (.6, .52), (1.1, .52))]
+        o = curve(r[::8] + [r[-1]] + tp + l[::-1][::8] + [l[0]], False); full = o + [o[0]]
+        g = lambda col: d.lin(x0+1, 0, x0+13, 0, [(0, col, 0), (1, col, 1)])
+        region(full, d.lin(x0, 0, x0+6, 0, [(0, SKIN, 0), (1, SKIN, 1)]), [(l + [(x, y-3) for x, y in l[::-1]], g(SKIN_SH), .6, 'b1', 'multiply'), (D(circle(e[0]+4, e[1]+1, 6.5, 8)), '#9A5636', .5, 'b2', 'multiply'), (D(circle(e[0]-10, e[1]-1.2, 8, 1.8, an)), SKIN_LT, .7, 'b1')])
+        d.ink(o, 1.8, seed=170+i, tin=9, tout=11)
+        q = c[int(len(c)*.84)]; d.ink(curve([(q[0]-.6, q[1]-2.2), (q[0]+.4, q[1]-.2), (q[0]-.2, q[1]+1.8)]), .8, '#8A4F33', .45, tin=2, tout=2)
+    for x, y in ((637, 660), (635.4, 671), (634, 682), (633, 692)): d.fill(D(circle(x, y, 2.6, 3)), '#B8714C', .2, 'filter="url(#b1)"')
 
 # --- ihr linker Arm (im Bild rechts), Hand liegt auf dem Kochbuch
 def arm_book():
@@ -292,7 +295,7 @@ def hand_book():
          ([(29, 3), (45, 1.6), (59, 3), (70, 8)], [10.4, 9.8, 9, 7]), ([(27, 9.5), (42, 9.6), (55, 11), (65.5, 15.5)], [10.4, 9.8, 9, 7])]
     th = curve([(4, 6), (12, 13), (18, 21), (23, 28.5), (28, 34.5), (33, 35.5), (34.5, 31), (31.5, 24), (28, 16), (22, 6)], True)
     region(th, SKIN, [(curve([(4, 8), (14, 20), (24, 34), (32, 40), (28, 28), (18, 14)], True), SKIN_SH, .6, 'b1', 'multiply')]); d.ink(th[:-26], 2.1, seed=191, tin=3, tout=8)
-    n = curve([(28.4, 30), (31.8, 29.4), (33, 32.4), (31.6, 34.6), (29, 33.4)], True); d.fill(D(n), '#EDB9A4'); d.ink(n, .9, '#8A4F33', closed=True, seed=6)
+    n = curve([(28.4, 30), (31.8, 29.4), (33, 32.4), (31.6, 34.6), (29, 33.4)], True); d.fill(D(n), '#E6B797'); d.ink(n, .9, '#8A4F33', closed=True, seed=6)
     for i, (p, w) in enumerate(F):
         a, l, r = ribbon(p, w); c = curve(p); e = c[-1]; e2 = c[-5]; an = math.atan2(e[1]-e2[1], e[0]-e2[0]); w1 = w[-1]
         tp = [(e[0]+math.cos(an+b)*w1*k, e[1]+math.sin(an+b)*w1*k) for b, k in ((-.95, .56), (-.4, .66), (.15, .68), (.7, .6), (1.15, .53))]
@@ -302,7 +305,7 @@ def hand_book():
         d.ink(o, 1.8, seed=195+i, tin=9, tout=9)
         q = c[int(len(c)*.56)]; d.ink(curve([(q[0]-1, q[1]-2.4), (q[0]+.4, q[1]), (q[0]-.6, q[1]+2.2)]), .9, '#8A4F33', .65, tin=2, tout=2)
         nx, ny = e[0]+math.cos(an)*w1*.18, e[1]+math.sin(an)*w1*.18
-        m = circle(nx, ny-.4, 3.1, 2.1, an); d.fill(D(m), '#EDB9A4'); d.ink(m, .8, '#8A4F33', .9, closed=True, seed=i)
+        m = circle(nx, ny-.4, 3.1, 2.1, an); d.fill(D(m), '#E6B797'); d.ink(m, .8, '#8A4F33', .9, closed=True, seed=i)
     # Handrücken darüber
     b = curve([(-6, -9.4, 1), (4, -10.4), (16, -13.4), (28, -14.4), (33, -11), (35, -4), (35, 4), (33.5, 11), (29, 15.2), (22, 14.6), (12, 12), (3, 10), (-6, 9.4, 1)], True)
     region(b, SKIN, [(curve([(-6, 4), (10, 7), (30, 11), (30, 20), (-6, 16)], True), SKIN_SH, .5, 'b2', 'multiply'), (D(circle(14, -5, 14, 4, -.06)), SKIN_LT, .7, 'b2')])
