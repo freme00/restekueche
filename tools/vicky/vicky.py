@@ -4,13 +4,26 @@ HAIR = '#3D2B21'; HAIRC = ['#2A1B13', '#2A1B13', '#4F3A2C', '#5F4736', '#735642'
 BLOUSE = '#FBF8F0'; BSH = '#CFC7B8'; VEST = '#414E38'
 
 def neck():
-    s = curve([(647, 474, 1), (648, 490), (647.5, 505), (644, 517), (636, 527), (628, 536, 1), (655, 600, 1), (690, 600, 1), (716, 536, 1), (708, 527), (700, 517), (696.5, 505), (696, 490), (696, 474, 1)], True)
+    s = curve([(647, 474, 1), (648, 490), (647.5, 505), (644, 517), (636, 527), (628, 536, 1), (655, 600, 1), (690, 600, 1), (716, 536, 1), (710, 526), (703.5, 516), (697.5, 507), (696, 490), (696, 474, 1)], True)
     region(s, SKIN, [(curve([(640, 470), (644, 507), (660, 509), (678, 502), (694, 490), (702, 470)], True), '#A8623C', .62, None, 'multiply'),
                      (rect(684, 470, 30, 130), SKIN_SH, .35, 'b5', 'multiply'), (curve([(655, 520), (661, 540), (668, 560), (664, 562), (656, 542)], True), SKIN_LT, .6, 'b3')])
     d.ink(curve([(647, 474), (648, 490), (647.5, 505), (645, 514)]), 2.2, seed=81)
     d.ink(curve([(696, 474), (696, 490), (696.5, 505), (700.5, 515)]), 2.3, seed=82, tout=4)
     # Schlüsselbein nur angedeutet
     d.ink(curve([(655, 534), (661, 537.5), (666, 543)]), 1.2, '#8A4F33', .7, tin=3, tout=5); d.ink(curve([(690, 534), (684, 537.5), (680, 543)]), 1.2, '#8A4F33', .7, tin=3, tout=5)
+
+def necklace():
+    s = curve([(645.5, 516), (649.5, 527), (654.5, 538), (661, 548.5), (668, 555.5), (674, 558), (680, 555.5), (687, 548.5), (693.5, 538), (698.5, 527), (702.5, 516)])
+    d.add(f'<path d="{D([(x+.5, y+1.7) for x, y in s], False)}" stroke="#A8623C" stroke-width="1.6" opacity=".45" fill="none" filter="url(#b1)"/>')
+    d.ink(s, 2.3, '#5E6468', var=.05); d.ink(s, 1.35, '#E4E8EA', var=.05)
+    for i, (x, y) in enumerate(resample(s, 40)):   # Kettenglieder
+        if i % 2: d.fill(D(circle(x, y, .62, n=10)), '#8B9399', .9)
+    d.fill(D(circle(675, 566.4, 5, 5)), '#A8623C', .4, 'filter="url(#b1)"')
+    d.ink(circle(674, 559.4, 1.7), 1.0, '#5E6468', closed=True)
+    h = 4.9; x, y = 674, 565.4
+    p = curve([(x, y-h*.45, 1), (x+h*.38, y-h*.92), (x+h*.92, y-h*.78), (x+h*1.05, y-h*.2), (x+h*.62, y+h*.45), (x, y+h*1.08, 1), (x-h*.62, y+h*.45), (x-h*1.05, y-h*.2), (x-h*.92, y-h*.78), (x-h*.38, y-h*.92)], True)
+    region(p, '#CFD4D8', [([(x+h*.2, y-h), (x+h*1.3, y-h), (x+h*1.3, y+h*1.2), (x, y+h*1.2)], '#8B9399', .7, 'b1'), (D(circle(x-h*.45, y-h*.35, 1.3, .9, -.6)), '#FFFFFF', 1, None)])
+    d.ink(p, 1.2, '#3F4447', closed=True, seed=3)
 
 VEST_L = [(603, 612), (602, 640), (606, 672), (609, 700), (607, 732), (602, 766), (599, 797)]
 VEST_R = [(745, 612), (748, 640), (744, 672), (741, 700), (743, 732), (748, 766), (751, 797)]
@@ -91,8 +104,9 @@ def ear(m):
     d.ink(s, 2.0, closed=True, seed=101+m); d.ink(curve(q([(619, 399), (612.5, 401), (612, 410), (616, 419)])), 1.2, '#7A4229', .8, tout=6)
 def hoop(x, y, seed):
     s = circle(x, y+12.5, 8.2, 12.5)
-    d.ink(s, 4.0, INK, closed=True, seed=seed, var=.05); d.ink(s, 2.2, '#D9A648', closed=True, seed=seed, var=.05)
-    d.add(f'<path d="M{x-7.4} {y+9}A8.2 12.5 0 0 0 {x-5.6} {y+21.5}" stroke="#FBE7A8" stroke-width="1.1" fill="none" stroke-linecap="round"/>')
+    d.ink(s, 4.0, INK, closed=True, seed=seed, var=.05); d.ink(s, 2.3, '#C3C8CC', closed=True, seed=seed, var=.05)
+    d.add(f'<path d="M{x+5.4} {y+3.4}A8.2 12.5 0 0 1 {x+4.6} {y+22.8}" stroke="#8B9399" stroke-width="1.2" fill="none" stroke-linecap="round"/>')
+    d.add(f'<path d="M{x-7.4} {y+9}A8.2 12.5 0 0 0 {x-5.6} {y+21.5}" stroke="#FFFFFF" stroke-width="1.2" fill="none" stroke-linecap="round"/>')
 
 BUN = [(650, 319), (645.5, 309), (645, 297), (649, 286), (656, 277), (664, 270), (675, 264.5), (688, 262.5), (702, 263), (715, 267), (726, 273), (736, 282), (742, 293), (743, 305), (740, 316), (733, 326), (722, 331), (690, 330), (664, 326)]
 def head_back():
@@ -346,7 +360,7 @@ def cloud():
 VICKY_TF = 'transform="translate(656 797) scale(1.07) translate(-675 -797)"'  # etwas größer: auf dem Handy ist sie die Hauptperson
 def compose():
     arch(); stars(); cloud()
-    d.push(VICKY_TF); neck(); d.push('transform="translate(0 8)"'); head(); d.pop(); torso(); d.pop()
+    d.push(VICKY_TF); neck(); necklace(); d.push('transform="translate(0 8)"'); head(); d.pop(); torso(); d.pop()
     table(); bowl(); plant(); board(); book()
     d.push(VICKY_TF); arm_mug(); arm_book(); armholes(); mug(); steam(); hand_mug(); cuff((593, 705), (604, 727), 13, 164)
     hand_book(); cuff((865, 715), (857, 738.5), 13, 184); d.pop()
