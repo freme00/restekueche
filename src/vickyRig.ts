@@ -1,115 +1,25 @@
 import { ARM, ATLAS_H, ATLAS_W, LIDS, MOUTHS, SPRITES } from './vickyArt.ts';
+import { type Art, type Box, bone, clamp, inOut, lerp, Mesh, noise, outBack, Puppet, put, quads, Spring, step, STRIDE, Tween, type Warp } from './puppet.ts';
 
-// Vicky als Gliederpuppe. Das Bild ist in Teile zerlegt (src/vickyArt.ts, erzeugt mit tools/vicky/layers.py);
-// jedes Teil ist ein feines Netz, das hier verbogen wird: Der Kopf dreht sich wie eine Kugel, Haare und
-// Ohrringe schwingen nach, Brust und Schultern atmen. Der Trinkarm ist in jeder Haltung eigens gezeichnet.
-// Alle Koordinaten in Bildeinheiten, alle Zeiten in Sekunden. Ohne React und ohne WebGL, damit man es prüfen kann.
+// Vicky am Tresen: Regie und alles, was nur zu diesem Bild gehört (Teebecher, Kochbuch, Gedankenwolke).
+// Kopf und Körper stehen in puppet.ts. Der Trinkarm ist in jeder Haltung eigens gezeichnet.
 
 /** Bildausschnitt */
-export const VB = { x: 25, y: 165, w: 1155, h: 707 };
+export const VB: Box = { x: 25, y: 165, w: 1155, h: 707 };
+export const ART: Art = { sprites: SPRITES, w: ATLAS_W, h: ATLAS_H, mouths: MOUTHS };
 
-const TABLE = 795.4; // Tischkante
-const HEAD = { x: 658, y: 402, rx: 62, ry: 118, depth: 46 };
-const NECK = { x: 654, y: 488 };
 const SHOULDER_R = { x: 567, y: 545.6 }; // ihr rechter Arm (im Bild links), hält den Becher
 const SHOULDER_L = { x: 742.7, y: 545.6 };
 const ELBOW_L = { x: 779, y: 710.3 };
 const HAND_L = { x: 902, y: 741.4 }; // liegt auf dem Kochbuch
 const PUFF = { x: 474, y: 412 }; // Gedankenwolke
 
-const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const step = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-type Ease = (t: number) => number;
-const inOut: Ease = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
-const outBack: Ease = (t) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
-
-/** Weiches Rauschen −1…1, für kleine unregelmäßige Bewegungen. */
-function noise(t: number, seed: number) {
-  const h = (i: number) => { const s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
-  const i = Math.floor(t), u = t - i, k = u * u * (3 - 2 * u);
-  return h(i) * (1 - k) + h(i + 1) * k;
-}
-
-/** Folgt einem Ziel wie an einer Feder; w = Tempo, z = Dämpfung (1 = ohne Überschwingen). */
-class Spring {
-  v = 0; x: number; to: number; w: number; z: number;
-  constructor(x: number, w: number, z: number) { this.x = this.to = x; this.w = w; this.z = z; }
-  tick(dt: number) {
-    this.v += (this.w * this.w * (this.to - this.x) - 2 * this.z * this.w * this.v) * dt;
-    this.x += this.v * dt;
-  }
-}
-/** Wert mit festem Zeitverlauf. */
-class Tween {
-  a = 0; b: number; x: number; t = 1; d = 1; f: Ease = inOut;
-  constructor(x: number) { this.x = this.b = x; }
-  go(to: number, dur: number, f: Ease = inOut) { this.a = this.x; this.b = to; this.t = 0; this.d = Math.max(0.001, dur); this.f = f; }
-  set(x: number) { this.x = this.b = x; this.t = 1; this.d = 1; }
-  tick(dt: number) {
-    if (this.t >= 1) return;
-    this.t = Math.min(1, this.t + dt / this.d);
-    this.x = this.t >= 1 ? this.b : lerp(this.a, this.b, this.f(this.t));
-  }
-  get moving() { return this.t < 1; }
-}
-
-// ------------------------------------------------------------------ Netz: x, y, u, v, Maske u, v, Deckkraft, Maßstab im Atlas
-export const STRIDE = 8;
-export class Mesh {
-  v = new Float32Array(STRIDE * 6000);
-  i = new Uint16Array(30000);
-  nv = 0;
-  ni = 0;
-  clear() { this.nv = this.ni = 0; }
-}
-const WHITE = [(SPRITES.white[0] + 3) / ATLAS_W, (SPRITES.white[1] + 3) / ATLAS_H];
-type Warp = (x: number, y: number, out: number[]) => void;
-const P = [0, 0];
-
-/** Ein Teil als Netz aus nx × ny Feldern; warp verschiebt jeden Punkt, mask schneidet es auf die Form eines anderen Teils zu. */
-function put(m: Mesh, name: string, nx: number, ny: number, warp: Warp, alpha = 1, mask?: string, mdx = 0, mdy = 0) {
-  if (alpha <= 0.004) return;
-  const s = SPRITES[name], k = mask ? SPRITES[mask] : null, base = m.nv;
-  for (let j = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++) {
-      const px = (s[2] * i) / nx, py = (s[3] * j) / ny, x = s[4] + px / s[6], y = s[5] + py / s[6];
-      warp(x, y, P);
-      const o = m.nv++ * STRIDE;
-      m.v[o] = P[0]; m.v[o + 1] = P[1];
-      m.v[o + 2] = (s[0] + px) / ATLAS_W; m.v[o + 3] = (s[1] + py) / ATLAS_H;
-      m.v[o + 4] = k ? (k[0] + (x + mdx - k[4]) * k[6]) / ATLAS_W : WHITE[0];
-      m.v[o + 5] = k ? (k[1] + (y + mdy - k[5]) * k[6]) / ATLAS_H : WHITE[1];
-      m.v[o + 6] = alpha; m.v[o + 7] = s[6];
-    }
-  quads(m, base, nx, ny);
-}
-function quads(m: Mesh, base: number, nx: number, ny: number) {
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const a = base + j * (nx + 1) + i, b = a + nx + 1;
-      m.i[m.ni++] = a; m.i[m.ni++] = a + 1; m.i[m.ni++] = b;
-      m.i[m.ni++] = b; m.i[m.ni++] = a + 1; m.i[m.ni++] = b + 1;
-    }
-}
-
-// ------------------------------------------------------------------ Trinkarm: 0 Ruhe, 1 Becher am Mund, 2 gekippt
+// Trinkarm: 0 Ruhe, 1 Becher am Mund, 2 gekippt
 function armAt(a: number) {
   let i = 0;
   while (i < ARM.length - 2 && a > ARM[i + 1][0]) i++;
   const p = ARM[i], q = ARM[i + 1], t = clamp((a - p[0]) / (q[0] - p[0]));
   return { i, t, p: p.map((v, k) => lerp(v, q[k], t)) };
-}
-
-type Pt = { x: number; y: number };
-/** Nimmt Punkte mit, wenn ein Knochen A→B nach A2→B2 wandert (längs gedehnt, quer gleich breit); gibt den Anteil längs zurück. */
-function bone(A: Pt, B: Pt, A2: Pt, B2: Pt) {
-  const L = Math.hypot(B.x - A.x, B.y - A.y), ux = (B.x - A.x) / L, uy = (B.y - A.y) / L, dx = B2.x - A2.x, dy = B2.y - A2.y, M = Math.hypot(dx, dy), nx = -dy / M, ny = dx / M;
-  return (x: number, y: number, o: number[]) => {
-    const X = x - A.x, Y = y - A.y, a = (X * ux + Y * uy) / L, q = Y * ux - X * uy;
-    o[0] = A2.x + dx * a + nx * q; o[1] = A2.y + dy * a + ny * q;
-    return a;
-  };
 }
 
 // Mundform je Buchstabe: [offen, rund]
@@ -121,34 +31,19 @@ const VISEME: Record<string, [number, number]> = {
 // Stellen der Gedankenwolke: Versatz und Seite (−1 links vom Kopf, 1 rechts)
 const SPOTS: [number, number, number][] = [[0, 0, -1], [-8, -26, -1], [2, 20, -1], [0, 8, 1], [-4, 30, 1]];
 
-export class Vicky {
-  t = 0;
-  // Kopf: Drehung links/rechts, hoch/runter, Neigung, Versatz
-  yaw = new Spring(0, 6.5, 0.9); pitch = new Spring(0, 7, 0.9); roll = new Spring(0, 6, 0.8);
-  hx = new Spring(0, 6, 0.95); hy = new Spring(0, 7, 0.95); lean = new Spring(0, 4.5, 1);
-  gx = new Spring(0, 42, 1); gy = new Spring(0, 42, 1);
-  lids = new Spring(0, 16, 1); // Lider in Ruhe (beim Blick nach unten halb zu)
-  blinkT = 9; blinkIn = 1.4;
-  brow = new Spring(0, 11, 0.8);
-  open = new Spring(0, 34, 1); round = new Spring(0, 24, 1); smile = new Spring(0, 7, 1);
+export class Vicky extends Puppet {
   arm = new Tween(0); blow = new Tween(0);
   handX = new Spring(0, 7, 1); handY = new Spring(0, 9, 0.9); tap = new Tween(0);
   // Wolke: zwei Punkte, Wolke, Herz
   dot1 = new Tween(1); dot2 = new Tween(1); puff = new Tween(1); heart = new Tween(1); cloudOut = new Tween(0);
   beatT = -1; spot = 0; cloudOn = true;
-  // Nachschwingen: Locken (zwei Biegungen) und Ohrringe
-  sway = [0, 0].map(() => ({ a: 0, va: 0, b: 0, vb: 0 })); hoop = [0, 0].map(() => ({ a: 0, v: 0 }));
-  private root = [0, 0, 0, 0]; private rootV = [0, 0]; private mug = [0, 0]; private mugV = [0, 0];
-  private queue: { at: number; f: () => void }[] = [];
+  private mug: number[]; private mugV = [0, 0];
   private last = ''; private sinceSip = 0; private speech: { t: number; text: string } | null = null;
   talking = false;
-  /** Ruhebild: genau das freigegebene Standbild, nichts bewegt sich. */
-  still = false;
 
-  private rnd: () => number;
-
-  constructor(rnd: () => number = Math.random) {
-    this.rnd = rnd;
+  constructor(rnd?: () => number) {
+    super(rnd);
+    this.springs.push(this.handX, this.handY); this.tweens.push(this.arm, this.blow, this.tap, this.dot1, this.dot2, this.puff, this.heart, this.cloudOut);
     this.mug = ARM[0].slice(1, 3);
     this.dream(true);
   }
@@ -160,8 +55,6 @@ export class Vicky {
   }
 
   // ---------------------------------------------------------------- Regie
-  private later(s: number, f: () => void) { this.queue.push({ at: this.t + s, f }); }
-  private r(a: number, b: number) { return a + this.rnd() * (b - a); }
   private look(x: number, y: number, yaw = x * 0.035, pitch = y * 0.03, roll = 0, delay = 0.1) {
     if (Math.abs(this.gx.to - x) + Math.abs(this.gy.to - y) > 3.5 && this.blinkT > 0.6) this.blinkIn = 0.02; // große Blickwechsel gehen mit einem Blinzeln einher
     this.gx.to = x; this.gy.to = y; this.lids.to = LIDS[Math.round(clamp(y * 0.7, 0, 2))];
@@ -267,18 +160,7 @@ export class Vicky {
   }
 
   // ---------------------------------------------------------------- Zeit
-  /** Einen Schritt weiter; lange Pausen (Seite verdeckt) werden übersprungen. */
-  tick(dt: number) {
-    if (this.still || !(dt > 0)) return;
-    dt = Math.min(dt, 0.1);
-    for (let n = Math.max(1, Math.round(dt * 120)), h = dt / n; n > 0; n--) this.small(h);
-  }
-  private small(dt: number) {
-    this.t += dt;
-    if (this.queue.length) {
-      const due = this.queue.filter((q) => q.at <= this.t).sort((a, b) => a.at - b.at);
-      if (due.length) { this.queue = this.queue.filter((q) => q.at > this.t); due.forEach((q) => q.f()); }
-    }
+  protected before(dt: number) {
     // Sprechen: Buchstabe für Buchstabe, mit weichen Übergängen
     if (this.speech) {
       const s = this.speech, i = Math.floor(s.t / 0.085), c = s.text[i];
@@ -286,110 +168,24 @@ export class Vicky {
       else { const v = VISEME[c] ?? [0.2, 0.15]; this.open.to = v[0]; this.round.to = v[1]; this.smile.to = 0.45 * (1 - v[1]); }
       s.t += dt;
     }
-    // Blinzeln
-    this.blinkT += dt; this.blinkIn -= dt;
-    if (this.blinkIn <= 0) { this.blinkT = 0; this.blinkIn = this.rnd() < 0.16 ? 0.32 : this.r(2, 5.4); }
-    for (const s of [this.yaw, this.pitch, this.roll, this.hx, this.hy, this.lean, this.gx, this.gy, this.lids, this.brow, this.open, this.round, this.smile, this.handX, this.handY]) s.tick(dt);
-    for (const s of [this.arm, this.blow, this.tap, this.dot1, this.dot2, this.puff, this.heart, this.cloudOut]) s.tick(dt);
     if (this.beatT >= 0) this.beatT += dt;
-    this.pose();
-    // Locken und Ohrringe hängen am Kopf und schwingen nach
-    const wind = 0.02 * noise(this.t * 0.45, 5) + 0.012 * noise(this.t * 1.3, 6);
-    for (let k = 0; k < 2; k++) {
-      this.head(k ? 726 : 600, 425, P, 0);
-      const v = (P[0] - this.root[k * 2]) / dt, acc = this.root[k * 2] ? clamp((v - this.rootV[k]) / dt, -900, 900) : 0;
-      this.root[k * 2] = P[0]; this.rootV[k] = v;
-      const s = this.sway[k], eq = -0.55 * this.rr + wind * (k ? 1 : 0.85), w1 = 7.2 + k * 0.5, w2 = 13;
-      s.va += (-w1 * w1 * (s.a - eq) - 2 * 0.17 * w1 * s.va - acc / 95) * dt; s.a += s.va * dt;
-      s.vb += (-w2 * w2 * (s.b + s.va * 0.05) - 2 * 0.2 * w2 * s.vb) * dt; s.b += s.vb * dt;
-      const e = this.hoop[k], w3 = 11.5 + k;
-      e.v += (-w3 * w3 * (e.a + 0.9 * this.rr - wind) - 2 * 0.07 * w3 * e.v - acc / 22) * dt; e.a += e.v * dt;
-    }
+  }
+  protected after(dt: number) {
     const [, mx, my] = armAt(this.arm.x).p;
     this.mugV[0] = lerp(this.mugV[0], (mx - this.mug[0]) / dt, 0.06); this.mugV[1] = lerp(this.mugV[1], (my - this.mug[1]) / dt, 0.06); this.mug = [mx, my];
-  }
-
-  // ---------------------------------------------------------------- Haltung aus allen Werten
-  private b = 0; private b2 = 0; private ry = 0; private rp = 0; private rr = 0; private sy = 0; private sp = 0; private tx = 0; private ty = 0; private cr = 1; private sr = 0;
-  private pose() {
-    const t = this.t, on = this.still ? 0 : 1;
-    // Atem: ein ruhiger Zug in 4,2 Sekunden, Ausatmen etwas länger
-    const ph = (t / 4.2) % 1, br = (x: number) => { const p = ((x % 1) + 1) % 1; return p < 0.42 ? inOut(p / 0.42) : 1 - inOut((p - 0.42) / 0.58); };
-    this.b = on * br(ph); this.b2 = on * br(ph - 0.06);
-    this.ry = this.yaw.x + on * (0.022 * noise(t * 0.31, 1) + 0.008 * noise(t * 0.9, 2)); this.rp = this.pitch.x + on * 0.016 * noise(t * 0.37, 3) - 0.008 * this.b;
-    this.rr = this.roll.x + on * 0.011 * noise(t * 0.26, 4);
-    this.sy = Math.sin(this.ry); this.sp = Math.sin(this.rp); this.cr = Math.cos(this.rr); this.sr = Math.sin(this.rr);
-    this.tx = this.lean.x + this.hx.x + on * 0.8 * noise(t * 0.29, 7) + 9 * this.sy * 0.5; this.ty = this.hy.x - 1.5 * this.b2 + 5 * Math.max(0, this.sp);
-  }
-  /** Punkt auf dem Kopf: z ist die Tiefe (ohne Angabe die Kopfkugel), extra hebt z. B. die Nase heraus. */
-  private head(x: number, y: number, o: number[], z?: number, extra = 0) {
-    let X = x - HEAD.x, Y = y - HEAD.y;
-    const q = 1 - (X / HEAD.rx) ** 2 - (Y / HEAD.ry) ** 2, d = z ?? HEAD.depth * Math.sqrt(q > 0 ? q : 0) + extra;
-    X += d * this.sy - X * this.sy * this.sy * 0.25; Y += d * this.sp;
-    const ax = X + HEAD.x - NECK.x, ay = Y + HEAD.y - NECK.y;
-    o[0] = NECK.x + ax * this.cr - ay * this.sr + this.tx; o[1] = NECK.y + ax * this.sr + ay * this.cr + this.ty;
-  }
-  /** Punkt auf dem Oberkörper: atmet, steht aber fest an der Tischkante. */
-  private body(x: number, y: number, o: number[]) {
-    const w = clamp((TABLE - y) / 265), k = w * w * (3 - 2 * w), chest = 4 * w * (1 - w);
-    o[0] = x + this.lean.x * k + (x - 654) * 0.012 * this.b * chest; o[1] = y - 1.5 * this.b * k;
   }
 
   // ---------------------------------------------------------------- Zeichnen
   draw(m: Mesh) {
     m.clear(); this.pose();
-    const t = this.t, on = this.still ? 0 : 1, H = this.head.bind(this), B = this.body.bind(this), Q = [0, 0], R = [0, 0];
-    // Sterne funkeln, Pflanze wiegt sich
-    ([[216, 380], [964, 312], [992, 473]] as const).forEach(([cx, cy], i) => {
-      const p = (t / (3.1 + i * 0.8) + i * 0.37) % 1, k = 1 + on * (0.16 * Math.sin(p * 2 * Math.PI) - 0.1 * Math.max(0, Math.sin(p * 4 * Math.PI))), r = on * 0.12 * Math.sin(p * 2 * Math.PI + 1), c = Math.cos(r) * k, s = Math.sin(r) * k;
-      put(m, `star${i}`, 1, 1, (x, y, o) => { o[0] = cx + (x - cx) * c - (y - cy) * s; o[1] = cy + (x - cx) * s + (y - cy) * c; }, 0.8 + 0.2 * k);
-    });
+    const t = this.t, on = this.still ? 0 : 1, B = this.body.bind(this), Q = [0, 0];
+    this.stars(m, [[216, 380], [964, 312], [992, 473]]);
+    // Pflanze wiegt sich
     const leaf = on * (1.3 * noise(t * 0.42, 8) + 0.5 * noise(t * 1.1, 9));
     put(m, 'plant', 4, 10, (x, y, o) => { const w = clamp((770 - y) / 56); o[0] = x + leaf * w * w * 1.6; o[1] = y + leaf * w * (x - 349) * 0.018; });
     if (this.cloudOn) this.cloud(m);
 
-    // hinter dem Gesicht
-    put(m, 'bun', 4, 3, (x, y, o) => H(x, y, o, -30 * step(y, 300, 262) + 6));
-    put(m, 'ear0', 1, 2, (x, y, o) => H(x, y, o, -5)); put(m, 'ear1', 1, 2, (x, y, o) => H(x, y, o, -5));
-    ([[594, 418], [719.2, 429]] as const).forEach(([hx, hy], i) => {
-      const a = this.hoop[i].a, c = Math.cos(a), s = Math.sin(a);
-      put(m, `hoop${i}`, 1, 1, (x, y, o) => H(hx + (x - hx) * c - (y - hy) * s, hy + (x - hx) * s + (y - hy) * c, o, -2));
-    });
-    // Hals verbindet Kopf und Körper
-    put(m, 'neck', 3, 8, (x, y, o) => { B(x, y, Q); H(x, Math.min(y, 474), R, 10); const w = 0.75 * step(y, 520, 452); o[0] = lerp(Q[0], x + R[0] - x, w); o[1] = lerp(Q[1], y + R[1] - Math.min(y, 474), w); });
-    put(m, 'torso', 6, 14, B);
-
-    // Gesicht: Beim Sprechen sinkt der Kiefer
-    const jaw = this.open.x * (4.2 - 1.6 * this.round.x);
-    put(m, 'face', 10, 14, (x, y, o) => H(x, y + jaw * step(y, 436, 470) * (1 - 0.5 * Math.min(1, Math.abs(x - 658) / 60)), o));
-    const bt = this.blinkT, lid = clamp(Math.max(this.lids.x, bt < 0.075 ? inOut(bt / 0.075) : bt < 0.12 ? 1 : bt < 0.27 ? 1 - inOut((bt - 0.12) / 0.15) : 0) * on);
-    const dart = on * 0.35, gx = this.gx.x + dart * noise(t * 1.7, 10) * (this.gx.to ? 0.5 : 1), gy = this.gy.x + dart * 0.5 * noise(t * 1.5, 11), eye: Warp = (x, y, o) => H(x, y, o);
-    let li = 0;
-    while (li < LIDS.length - 2 && lid > LIDS[li + 1]) li++;
-    const lt = clamp((lid - LIDS[li]) / (LIDS[li + 1] - LIDS[li])), la = step(lt, 0.02, 0.98);
-    for (const e of [0, 1]) {
-      put(m, `ball${e}`, 3, 2, eye);
-      put(m, `iris${e}`, 2, 2, (x, y, o) => H(x + gx, y + gy, o), 1, `ball${e}`, gx, gy);
-      put(m, `glint${e}`, 1, 1, (x, y, o) => H(x + gx * 0.8, y + gy * 0.8, o), 1, `ball${e}`, gx * 0.8, gy * 0.8);
-      put(m, `lid${e}_${li}`, 4, 3, eye, Math.min(1, 2 - 2 * la)); put(m, `lid${e}_${li + 1}`, 4, 3, eye, Math.min(1, 2 * la));
-    }
-    put(m, 'nose', 2, 3, (x, y, o) => H(x, y, o, undefined, 7 * step(y, 385, 415)));
-    let mi = 0, best = 9;
-    const mo = clamp(this.open.x), mr = clamp(this.round.x), mk = clamp(this.smile.x);
-    MOUTHS.forEach((q, i) => { const d = Math.abs(q[0] - mo) + 0.5 * Math.abs(q[1] - mr) + 0.12 * Math.abs(q[2] - mk); if (d < best) { best = d; mi = i; } });
-    put(m, `m${mi}`, 5, 2, (x, y, o) => H(x, y, o, undefined, 2));
-    const bw = this.brow.x - 1.2 * lid * (bt < 0.3 ? 1 : 0) - 0.5 * mk;
-    put(m, 'brow0', 4, 1, (x, y, o) => H(x, y - bw * (0.7 + 0.3 * step(x, 620, 650)), o)); put(m, 'brow1', 4, 1, (x, y, o) => H(x, y - bw * (0.7 + 0.3 * step(x, 700, 670)), o));
-    put(m, 'cap', 12, 8, eye);
-    // Locken: oben fest, unten schwingen sie
-    for (const k of [0, 1]) {
-      const s = this.sway[k], y0 = k ? 392 : 386, len = 106;
-      put(m, k ? 'lockR' : 'lockL', 3, 16, (x, y, o) => {
-        const u = clamp((y - y0) / len), w = Math.pow(u, 1.45), f = step(y, 372, 420);
-        const q = 1 - ((x - HEAD.x) / HEAD.rx) ** 2 - ((y - HEAD.y) / HEAD.ry) ** 2, z = lerp(HEAD.depth * Math.sqrt(q > 0 ? q : 0), 15, f);
-        H(x - len * (s.a * w + s.b * (w * u - 0.4 * u)), y - len * 0.5 * s.a * s.a * w, o, z);
-      });
-    }
+    this.figure(m);
 
     // Arm auf dem Kochbuch: Schulter atmet mit, die Hand bewegt sich auf der Seite
     const hx = this.handX.x, hy = this.handY.x, tp = this.tap.x;
@@ -422,6 +218,19 @@ export class Vicky {
     this.steam(m, mx + mvx, my + mvy);
   }
 
+  protected eyes(m: Mesh, lid: number) {
+    const t = this.t, dart = this.still ? 0 : 0.35, gx = this.gx.x + dart * noise(t * 1.7, 10) * (this.gx.to ? 0.5 : 1), gy = this.gy.x + dart * 0.5 * noise(t * 1.5, 11), H: Warp = (x, y, o) => this.head(x, y, o);
+    let li = 0;
+    while (li < LIDS.length - 2 && lid > LIDS[li + 1]) li++;
+    const lt = clamp((lid - LIDS[li]) / (LIDS[li + 1] - LIDS[li])), la = step(lt, 0.02, 0.98);
+    for (const e of [0, 1]) {
+      put(m, `ball${e}`, 3, 2, H);
+      put(m, `iris${e}`, 2, 2, (x, y, o) => H(x + gx, y + gy, o), 1, `ball${e}`, gx, gy);
+      put(m, `glint${e}`, 1, 1, (x, y, o) => H(x + gx * 0.8, y + gy * 0.8, o), 1, `ball${e}`, gx * 0.8, gy * 0.8);
+      put(m, `lid${e}_${li}`, 4, 3, H, Math.min(1, 2 - 2 * la)); put(m, `lid${e}_${li + 1}`, 4, 3, H, Math.min(1, 2 * la));
+    }
+  }
+
   /** Gedankenwolke: Punkte und Wolke poppen auf, das Herz schlägt („bu-bumm“). */
   private cloud(m: Mesh) {
     const [dx, dy, side] = SPOTS[this.spot], out = this.cloudOut.x, t = this.t, on = this.still ? 0 : 1;
@@ -452,7 +261,7 @@ export class Vicky {
           const o = m.nv++ * STRIDE;
           m.v[o] = cx + (i - 1) * w; m.v[o + 1] = cy;
           m.v[o + 2] = (s[0] + 0.5 + ((s[2] - 1) * i) / 2) / ATLAS_W; m.v[o + 3] = (s[1] + 0.5 + (s[3] - 1) * u) / ATLAS_H;
-          m.v[o + 4] = WHITE[0]; m.v[o + 5] = WHITE[1]; m.v[o + 6] = al; m.v[o + 7] = 1;
+          m.v[o + 4] = m.white[0]; m.v[o + 5] = m.white[1]; m.v[o + 6] = al; m.v[o + 7] = 1;
         }
       }
       quads(m, base, 2, n);

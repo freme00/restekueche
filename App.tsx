@@ -9,7 +9,6 @@ import {
   Animated,
   Alert,
   Easing,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -27,7 +26,7 @@ import { SafeAreaInsetsContext, SafeAreaProvider, SafeAreaView, useSafeAreaInset
 import { CookMode } from './src/CookMode';
 import { AlarmCard, TimerPill, type TimersApi, useTimers } from './src/Timers';
 import { DishArt } from './src/DishArt';
-import { CUTTING, CUTTING_RATIO } from './src/cuttingArt';
+import { CUTTING_RATIO, CuttingScene } from './src/CuttingScene';
 import { VickyScene, VICKY_RATIO } from './src/VickyScene';
 import { Flourish, Vignette } from './src/Vignette';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -143,25 +142,6 @@ class Rescue extends Component<{ children: ReactNode }, { broken: boolean }> {
   }
 }
 
-// Ladebild: als Blob-Adresse statt als sehr langer Text im Seitenaufbau, damit das Antippen der Zeit nicht kurz hängt.
-// Dieselben Bytes, also exakt dasselbe Bild; klappt das im Browser nicht, bleibt es beim bisherigen Weg.
-let cuttingUri = CUTTING;
-if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof atob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-  setTimeout(() => {
-    try {
-      const [head, data] = CUTTING.split(',');
-      const bin = atob(data);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: head.slice(5).split(';')[0] }));
-      const probe = new window.Image();
-      probe.onload = () => (cuttingUri = url);
-      probe.onerror = () => URL.revokeObjectURL(url);
-      probe.src = url;
-    } catch {}
-  }, 1200);
-}
-
 /** Breite Fenster (Mac) bekommen ein mehrspaltiges Layout, schmale (iPhone) bleiben einspaltig. */
 const MAXW = 1160;
 /** Wie stark der Inhalt in niedrigen Mac-Fenstern schrumpft (1 = volle Größe). */
@@ -194,7 +174,7 @@ function Main() {
   const heroH = Math.round(Math.min(wide ? 200 * lay.hs : Math.min(180, Math.max(112, lay.height - 552)), colW / VICKY_RATIO));
   const shortPhone = !wide && lay.height < 740;
   // Köchin so groß, wie das Fenster in der Höhe Platz lässt (nichts wird abgeschnitten)
-  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * 1.78)));
+  const sceneW = Math.round(Math.max(200, Math.min(wide ? 600 : lay.inner, (lay.height - (lay.height < 700 ? 350 : 470)) * CUTTING_RATIO)));
   const [step, setStep] = useState<Step>(0);
   // Startseite breit: Köchin steht unten links auf der Fußlinie, so groß wie der Platz unter dem Text erlaubt
   const [viewH, setViewH] = useState(0);
@@ -970,7 +950,7 @@ function Main() {
                 </View>
                 {busy && (
                   <View style={{ alignItems: 'center', marginTop: lay.height < 700 ? 14 : 28, gap: 12 }}>
-                    <Image source={{ uri: cuttingUri }} style={{ width: sceneW, height: Math.round(sceneW / CUTTING_RATIO) }} resizeMode="contain" accessibilityLabel="Zeichnung: Vicky schneidet am Tresen eine Möhre in Scheiben" />
+                    <CuttingScene width={sceneW} />
                     <LoadingLine items={[...soonEntries, ...pantry.filter((x) => !soonEntries.includes(x))]} />
                   </View>
                 )}
