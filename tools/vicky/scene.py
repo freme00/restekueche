@@ -1,6 +1,3 @@
-# Neue Zeichnung „Vicky am Tresen“ (Vektor, Koordinaten wie im bisherigen Bild 1200×896).
-# Aufruf im Ordner tools/vicky: python3 scene.py bild.svg 2 && node render.js bild.svg bild.png 1
-# Freigestellt (ohne Creme): python3 scene.py plate.svg 2 25,165,1155,707 nobg
 import sys, math, random
 import kit
 from kit import *

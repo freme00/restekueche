@@ -21,7 +21,11 @@ FIT = ('<script>(function(){var v=window.visualViewport;if(!v)return;var d=docum
        'if(window.scrollY||v.offsetTop)window.scrollTo(0,0);}'
        'v.addEventListener("resize",fit);v.addEventListener("scroll",fit);'
        'window.addEventListener("orientationchange",function(){setTimeout(fit,300);});fit();})();</script>\n')
-page = ('<meta charset="utf-8">\n<title>Vicky’s Resteküche</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+# kurze Beschreibung, damit Claude die App wiederfindet (nicht sichtbar)
+SEARCH = ('Koch-App für Reste: Man trägt ein, was noch im Kühlschrank ist, wählt Laune, Küche und Zeit und bekommt passende Rezepte, '
+          'mit Kochmodus, Weckern und eigenem Kochbuch. Gestaltet wie ein Kochbuch in Creme und Tomatenrot, '
+          'auf der Startseite steht eine gezeichnete, animierte Köchin am Tresen. Auch: Rezeptfinder, Resteverwertung, Kühlschrank-App.')
+page = ('<meta charset="utf-8">\n<title>Vicky’s Resteküche</title>\n<meta name="claude:search" content="' + SEARCH + '">\n<meta name="claude:viewport-fit-sides" content="cover">\n'
         '<style>html{padding:0!important}html,body{height:100%;background:#F7F0DC;overflow:hidden;overscroll-behavior:none}'
         '#root{display:flex;height:100%;flex:1}</style>\n'
         '<div id="root"></div>\n' + FIT + '<script>\n' + js + '\n</script>\n')

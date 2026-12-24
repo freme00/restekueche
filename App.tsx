@@ -1274,7 +1274,7 @@ function HomeHero({ h }: { h: number }) {
   return (
     <HoverShift rotate={-1} scale={1.02}>
       <Pressable onPress={talk} style={{ width: w, height: H }} accessibilityRole="button" accessibilityLabel="Köchin, antippen für einen Spruch">
-        <VickyScene width={w} talking={say != null} />
+        <VickyScene width={w} talking={say != null} says={say != null ? SAYINGS[say] : undefined} />
         {say != null && (
           <Animated.View
             pointerEvents="none"
